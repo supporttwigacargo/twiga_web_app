@@ -55,7 +55,8 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - run: pnpm install --frozen-lockfile
       - name: Build Windows installer
-        working-directory: desktop/src-tauri
+        # Run from the repository root, where @tauri-apps/cli is installed;
+        # the CLI finds desktop/src-tauri/tauri.conf.json on its own.
         run: pnpm exec tauri build --bundles nsis
       - name: Collect installer
         shell: bash
