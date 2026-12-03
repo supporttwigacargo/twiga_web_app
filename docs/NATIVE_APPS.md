@@ -1,7 +1,7 @@
 # Installable apps (Windows, Android, iPhone)
 
 The installable apps are thin shells around the live web app at
-https://twiga-star-cargo.vercel.app. They do not bundle a copy of the system,
+https://app.twigastarcargo.com. They do not bundle a copy of the system,
 so **every website deploy reaches every installed app automatically** the
 next time it opens (or when staff tap *Refresh* on the update banner).
 
@@ -11,7 +11,7 @@ next time it opens (or when staff tap *Refresh* on the update banner).
 | Android 7+ | Capacitor 8 | `android/` | `TWIGA-STAR-CARGO-Android.apk` |
 | iPhone / iPad | Capacitor 8 | `ios/` | needs an Apple Developer account (see below) |
 
-Staff download page: **https://twiga-star-cargo.vercel.app/downloads/**
+Staff download page: **https://app.twigastarcargo.com/downloads/**
 
 > **Status (2026-12-03):** only the Windows app is published. Android and
 > iPhone show "Coming soon" on the download page; their projects stay in

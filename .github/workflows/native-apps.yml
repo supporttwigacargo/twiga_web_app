@@ -1,5 +1,5 @@
 # Builds the Windows app and opens a pull request that publishes it under
-# https://twiga-star-cargo.vercel.app/downloads/. (The Android and iPhone
+# https://app.twigastarcargo.com/downloads/. (The Android and iPhone
 # projects stay in android/ and ios/ but are not built while mobile apps are
 # "coming soon"; see docs/NATIVE_APPS.md.)
 #

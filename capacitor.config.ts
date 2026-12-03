@@ -8,7 +8,7 @@ import nativeVersion from './native/version.json' with { type: 'json' }
 // staff never reinstall for ordinary changes. Only changes to the native
 // shell itself (icons, permissions, plugins) need a new APK / iOS build; the
 // web app then shows an update banner (see src/components/AppUpdateBanner.tsx).
-const APP_URL = 'https://twiga-star-cargo.vercel.app'
+const APP_URL = 'https://app.twigastarcargo.com'
 
 const config: CapacitorConfig = {
   appId: 'com.twigastarcargo.app',
