@@ -9,14 +9,14 @@ import { timelineState } from '../lib/statusLifecycle'
 
 interface Props { shipmentId?: string; onNavigate?: (screen: Screen, id?: string) => void }
 interface PublicEvent { status: ShipmentStatus; location?: string; customsType?: 'AIRPORT' | 'SEA_PORT'; customsLocation?: string; time: string; description?: string }
-interface PublicResult { shipmentNumber: string; status: ShipmentStatus; isOnHold: boolean; origin: string; destination: string; currentLocation?: string; receiver: string; weightKg: number; pcs: number; lastUpdate: string; history: PublicEvent[] }
+interface PublicResult { shipmentNumber: string; status: ShipmentStatus; isOnHold: boolean; origin: string; destination: string; currentLocation?: string; weightKg: number; pcs: number; lastUpdate: string; history: PublicEvent[] }
 
 function mapPublicResult(value: any): PublicResult | null {
   if (!value?.shipmentNumber || !STATUS_ORDER.includes(value.status)) return null
   return {
     shipmentNumber: String(value.shipmentNumber), status: value.status, isOnHold: Boolean(value.isOnHold),
     origin: String(value.origin ?? ''), destination: String(value.destination ?? ''), currentLocation: value.currentLocation ?? undefined,
-    receiver: String(value.receiver ?? '—'), weightKg: Number(value.weightKg ?? 0), pcs: Number(value.pcs ?? 0), lastUpdate: String(value.lastUpdate ?? ''),
+    weightKg: Number(value.weightKg ?? 0), pcs: Number(value.pcs ?? 0), lastUpdate: String(value.lastUpdate ?? ''),
     history: Array.isArray(value.history) ? value.history.filter((event: any) => STATUS_ORDER.includes(event.status)).map((event: any) => ({ status: event.status, location: event.location ?? undefined, customsType: event.customsType ?? undefined, customsLocation: event.customsLocation ?? undefined, time: String(event.time), description: event.description ?? undefined })) : [],
   }
 }
@@ -60,7 +60,7 @@ export default function PublicTracking({ shipmentId, onNavigate }: Props) {
         {(verifyingReceipt || verifyingInvoice) && <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-center text-sm font-semibold text-emerald-800">
           {verifyingReceipt ? `Verifying Receipt #${verifyingReceipt}` : `Verifying Invoice #${verifyingInvoice}`}
         </div>}
-        <section className="premium-card p-5 sm:p-6"><div className="flex flex-wrap items-start justify-between gap-4"><div><div className="font-mono text-lg font-bold text-navy-900">{found.shipmentNumber}</div><div className="mt-1 text-sm text-slate-500">Receiver: {found.receiver}</div></div><div className={`rounded-full px-3 py-1.5 text-xs font-bold ${found.isOnHold ? 'bg-red-100 text-red-700' : found.status === 'DELIVERED' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}`}>{found.isOnHold ? 'On Hold · ' : ''}{shipmentStatusLabel(found.status)}</div></div>
+        <section className="premium-card p-5 sm:p-6"><div className="flex flex-wrap items-start justify-between gap-4"><div><div className="font-mono text-lg font-bold text-navy-900">{found.shipmentNumber}</div></div><div className={`rounded-full px-3 py-1.5 text-xs font-bold ${found.isOnHold ? 'bg-red-100 text-red-700' : found.status === 'DELIVERED' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}`}>{found.isOnHold ? 'On Hold · ' : ''}{shipmentStatusLabel(found.status)}</div></div>
           {found.isOnHold && <div className="mt-4 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800">This shipment is temporarily on hold. Its lifecycle stage has not been replaced.</div>}
           <div className="mt-5 grid gap-3 rounded-xl bg-navy-900 p-4 text-center text-white sm:grid-cols-[1fr_auto_1fr]"><div><div className="text-[10px] uppercase text-slate-400">Origin</div><div className="mt-1 text-sm font-semibold">{found.origin}</div></div><div className="self-center text-navy-400">→</div><div><div className="text-[10px] uppercase text-slate-400">Destination</div><div className="mt-1 text-sm font-semibold">{found.destination}</div></div></div>
           <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4"><Metric label="Weight" value={`${found.weightKg.toLocaleString()} kg`} /><Metric label="Pieces" value={String(found.pcs)} /><Metric label="Current Location" value={found.currentLocation || 'Updating'} /><Metric label="Last Update" value={dateLabel(found.lastUpdate)} /></div>

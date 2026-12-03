@@ -77,6 +77,14 @@ try {
   assert.equal(await track(null), null)
   pass('unknown, too short and malformed references return null')
 
+  const appView = (await sql('select public.track_shipment($1) as r', [number]))[0].r
+  assert.equal(appView.shipmentNumber, number)
+  assert.ok(!('receiver' in appView))
+  const appText = JSON.stringify(appView)
+  for (const secret of ['Synthetic Customer', '+255700000000', 'c@example.test', 'SECRET INTERNAL NOTE', 'internal A', '98765'])
+    assert.ok(!appText.includes(secret), `track_shipment leaked ${secret}`)
+  pass('app public tracking (track_shipment) returns no receiver name or other customer data')
+
   await assert.rejects(sql('select count(*) from public.shipments'))
   pass('anon still has no direct table access')
 
@@ -88,6 +96,7 @@ try {
   await sql("update public.shipments set voided_at=now() where id=$1", [id])
   await as(null, 'anon')
   assert.equal(await track(number), null)
+  assert.equal((await sql('select public.track_shipment($1) as r', [number]))[0].r, null)
   pass('on-hold shows a neutral status and voided shipments are hidden')
 
   console.log(`\n${checks} website tracking checks passed`)
