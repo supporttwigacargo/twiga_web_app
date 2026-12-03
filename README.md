@@ -14,3 +14,6 @@ Env vars (see `.env.example`): `NEXT_PUBLIC_SUPABASE_URL`,
 
 `vercel.json` makes only the `twigacargo-website` Vercel project build this
 branch (the ignore step skips it for the app project).
+
+Deployment: the Vercel project is linked to this repository with production
+branch `website`, so every push to this branch publishes www.twigastarcargo.com.
