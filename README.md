@@ -12,5 +12,5 @@ Deep link: `/tracking?number=TSC-SHP-20261201-0001`.
 Env vars (see `.env.example`): `NEXT_PUBLIC_SUPABASE_URL`,
 `NEXT_PUBLIC_SUPABASE_ANON_KEY` (publishable key), `NEXT_PUBLIC_WHATSAPP_NUMBER`.
 
-`vercel.json` turns off automatic Git deployments for this branch, so the app
-project does not try to build it; deploy the website from the Vercel dashboard.
+`vercel.json` makes only the `twigacargo-website` Vercel project build this
+branch (the ignore step skips it for the app project).

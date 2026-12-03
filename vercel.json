@@ -1,4 +1,5 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "git": { "deploymentEnabled": false }
+  "framework": "nextjs",
+  "ignoreCommand": "test \"$VERCEL_PROJECT_ID\" != \"prj_Vv1nhEQczyLIW0EnS63kQVDb3nip\""
 }
