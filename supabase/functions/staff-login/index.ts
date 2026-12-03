@@ -30,7 +30,9 @@ Deno.serve(async (request) => {
     if (body?.action === "request-reset") {
       if (!lookupError && profile?.active) {
         await publicClient().auth.resetPasswordForEmail(profile.email, {
-          redirectTo: "https://app.twiga-starcargo.com",
+          // APP_URL is the deployed TWIGA app (set as an Edge Function secret).
+          // When unset, Supabase falls back to the project's Site URL.
+          redirectTo: Deno.env.get("APP_URL") || undefined,
         });
       }
       return json({ success: true });

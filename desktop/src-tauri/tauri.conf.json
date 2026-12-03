@@ -1,0 +1,59 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "TWIGA STAR CARGO",
+  "mainBinaryName": "twiga-star-cargo",
+  "version": "1.0.0",
+  "identifier": "com.twigastarcargo.desktop",
+  "build": {
+    "frontendDist": "../../native/desktop"
+  },
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "title": "TWIGA STAR CARGO",
+        "url": "index.html",
+        "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36 Edg/131.0.0.0 TwigaApp/windows/1.0.0",
+        "width": 1366,
+        "height": 860,
+        "minWidth": 900,
+        "minHeight": 600,
+        "maximized": true,
+        "resizable": true,
+        "backgroundColor": "#182A54",
+        "theme": "Dark",
+        "center": true
+      }
+    ],
+    "security": {
+      "csp": null
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": [
+      "nsis"
+    ],
+    "publisher": "TWIGA STAR CARGO",
+    "shortDescription": "TWIGA STAR CARGO Management System",
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.ico"
+    ],
+    "windows": {
+      "webviewInstallMode": {
+        "type": "downloadBootstrapper",
+        "silent": true
+      },
+      "nsis": {
+        "installMode": "currentUser",
+        "languages": [
+          "English"
+        ],
+        "displayLanguageSelector": false
+      }
+    }
+  }
+}

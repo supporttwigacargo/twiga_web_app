@@ -4,10 +4,14 @@ import type { Screen } from '../App'
 import { useAppStore } from '../store/useAppStore'
 import { canAccess, useAuthStore } from '../store/useAuthStore'
 import { useRatesStore } from '../store/useRatesStore'
-import type { ExchangeRateSource, ItemStickerSize, ShipmentType } from '../types'
+import type { CompanyBranch, CompanySettings, ExchangeRateSource, ItemStickerSize, ShipmentType } from '../types'
+import { DEFAULT_SETTINGS, paymentMethodOptions } from '../types'
+import { hasPermission } from '../lib/permissions'
+import { normalizeDocumentPrefix, previewDatedNumber, previewRunningNumber } from '../lib/autoNumber'
+import { companyLogoUrl } from '../lib/companyBranding'
 import PageHeader from '../components/PageHeader'
 
-type SettingsTab = 'company' | 'shipping' | 'exchange' | 'printing'
+type SettingsTab = 'company' | 'branding' | 'documents' | 'shipping' | 'exchange' | 'printing'
 
 interface Props { onNavigate: (screen: Screen) => void }
 
@@ -23,17 +27,32 @@ export default function Settings({ onNavigate }: Props) {
   const [saving, setSaving] = useState(false)
 
   useEffect(() => { loadUsers() }, [loadUsers])
+  useEffect(() => { setForm({ ...settings }) }, [settings])
+  const canEdit = hasPermission(currentUser?.role, 'settings.edit', currentUser?.permissionsMode, currentUser?.permissions)
+  const text = (key: TextSettingKey) => ({ value: String(form[key] ?? ''), onChange: (event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setForm(current => ({ ...current, [key]: event.target.value })), disabled: !canEdit || saving })
 
   if (!canAccess(currentUser?.role, 'settings')) {
-    return <div className="min-h-full flex items-center justify-center bg-slate-50 p-12"><div className="text-center"><div className="text-4xl mb-3">🔒</div><h2 className="font-semibold text-slate-800">Access Restricted</h2><p className="text-sm text-slate-500">Only Admin or Manager can change company settings and rates.</p></div></div>
+    return <div className="min-h-full flex items-center justify-center bg-slate-50 p-12"><div className="text-center"><div className="text-4xl mb-3">🔒</div><h2 className="font-semibold text-slate-800">Access Restricted</h2><p className="text-sm text-slate-500">You do not have permission to open Company Settings.</p></div></div>
   }
 
   const activeRate = (method: ShipmentType) => shippingRates.find(rate => rate.shippingMethod === method && rate.isActive)
   const displayUser = (id?: string) => users.find(user => user.id === id)?.name || (id === currentUser?.id ? currentUser?.name : id?.slice(0, 8)) || '—'
 
   async function saveCompany() {
+    if (!canEdit) { toast.error('Only an administrator can change company settings.'); return }
+    const prefixKeys = ['trackingPrefix', 'invoicePrefix', 'receiptPrefix', 'packingListPrefix', 'grnPrefix', 'customerPrefix'] as const
+    const cleaned: CompanySettings = { ...form }
+    for (const key of prefixKeys) {
+      cleaned[key] = normalizeDocumentPrefix(form[key]) || DEFAULT_SETTINGS[key]
+    }
+    for (const key of ['primaryColor', 'secondaryColor', 'accentColor'] as const) {
+      if (!/^#[0-9a-f]{6}$/i.test(cleaned[key])) { toast.error('Brand colours must be 6-digit hex values such as #223A72.'); return }
+    }
+    if (!cleaned.companyName.trim()) { toast.error('Company name is required.'); return }
+    cleaned.paymentMethods = cleaned.paymentMethods.map(method => method.trim()).filter(Boolean)
+    cleaned.branches = cleaned.branches.filter(branch => branch.name.trim())
     setSaving(true)
-    try { await updateSettings(form); toast.success('Company settings saved.') }
+    try { await updateSettings(cleaned); setForm(cleaned); toast.success('Company settings saved.') }
     catch (error) { toast.error(error instanceof Error ? error.message : 'Settings could not be saved.') }
     finally { setSaving(false) }
   }
@@ -60,15 +79,100 @@ export default function Settings({ onNavigate }: Props) {
       <div className="max-w-5xl mx-auto">
         <PageHeader title="Settings" description="Company, rates and cargo printing defaults" action={<button onClick={() => onNavigate('dashboard')} className="secondary-button">Back to Dashboard</button>} />
         <div className="flex gap-2 mb-5 overflow-x-auto">
-          {([['company','Company'],['shipping','Shipping Rates'],['exchange','Exchange Rates'],['printing','Printing']] as const).map(([id, label]) => <button key={id} onClick={() => setTab(id)} className={`min-h-11 whitespace-nowrap rounded-lg px-4 py-2 text-sm font-semibold ${tab === id ? 'bg-[#0c1c35] text-white' : 'bg-white border border-slate-200 text-slate-600'}`}>{label}</button>)}
+          {([['company','Company'],['branding','Branding'],['documents','Documents & Numbering'],['shipping','Shipping Rates'],['exchange','Exchange Rates'],['printing','Printing']] as const).map(([id, label]) => <button key={id} onClick={() => setTab(id)} className={`min-h-11 whitespace-nowrap rounded-lg px-4 py-2 text-sm font-semibold ${tab === id ? 'bg-navy-900 text-white' : 'bg-white border border-slate-200 text-slate-600'}`}>{label}</button>)}
         </div>
 
         {tab === 'company' && (
           <div className="space-y-4">
             <SettingsCard title="Company Identity"><div className="grid md:grid-cols-2 gap-3"><Field label="Company Name"><input value={form.companyName} onChange={event => setForm(current => ({ ...current, companyName: event.target.value }))} className="form-input" /></Field><Field label="Business Type"><input value={form.businessType} onChange={event => setForm(current => ({ ...current, businessType: event.target.value }))} className="form-input" /></Field><Field label="Phone"><input type="tel" value={form.phone} onChange={event => setForm(current => ({ ...current, phone: event.target.value }))} className="form-input" /></Field><Field label="Email"><input type="email" value={form.email} onChange={event => setForm(current => ({ ...current, email: event.target.value }))} className="form-input" /></Field><Field label="Website"><input value={form.website} onChange={event => setForm(current => ({ ...current, website: event.target.value }))} className="form-input" /></Field><Field label="Office Address"><input value={form.address} onChange={event => setForm(current => ({ ...current, address: event.target.value }))} className="form-input" /></Field></div></SettingsCard>
             <SettingsCard title="Routes & Financial Defaults"><div className="grid md:grid-cols-2 gap-3"><Field label="Default Origin"><input value={form.defaultOrigin} onChange={event => setForm(current => ({ ...current, defaultOrigin: event.target.value }))} className="form-input" /></Field><Field label="Destination Country"><input value={form.defaultDestinationCountry} onChange={event => setForm(current => ({ ...current, defaultDestinationCountry: event.target.value }))} className="form-input" /></Field><Field label="Default Currency"><select value={form.defaultCurrency} onChange={event => setForm(current => ({ ...current, defaultCurrency: event.target.value as typeof form.defaultCurrency }))} className="form-input"><option>USD</option><option>TZS</option><option>AED</option></select></Field><Field label="Exchange Rate Policy"><select value={form.exchangeRatePolicy} onChange={event => setForm(current => ({ ...current, exchangeRatePolicy: event.target.value as typeof form.exchangeRatePolicy }))} className="form-input"><option value="REQUIRE_TODAY">Require today's exact rate</option><option value="LATEST_APPROVED">Use latest approved rate</option></select></Field><Field label="Tax ID"><input value={form.taxId} onChange={event => setForm(current => ({ ...current, taxId: event.target.value }))} className="form-input" /></Field><Field label="Bank Name"><input value={form.bankName} onChange={event => setForm(current => ({ ...current, bankName: event.target.value }))} className="form-input" /></Field><Field label="Bank Account"><input value={form.bankAccount} onChange={event => setForm(current => ({ ...current, bankAccount: event.target.value }))} className="form-input" /></Field><Field label="Account Name"><input value={form.bankAccountName} onChange={event => setForm(current => ({ ...current, bankAccountName: event.target.value }))} className="form-input" /></Field><Field label="Bank SWIFT"><input value={form.bankSwift} onChange={event => setForm(current => ({ ...current, bankSwift: event.target.value }))} className="form-input" /></Field></div></SettingsCard>
+            <SettingsCard title="Contact & Registration">
+              <p className="mb-3 text-xs text-slate-500">Enter only verified company details. Blank fields are left off printed documents.</p>
+              <div className="grid gap-3 md:grid-cols-2">
+                <Field label="Short Name (sidebar, labels)"><input {...text('shortName')} className="form-input" /></Field>
+                <Field label="WhatsApp"><input {...text('whatsapp')} className="form-input" /></Field>
+                <Field label="Tax ID (TIN)"><input {...text('taxId')} className="form-input" /></Field>
+                <Field label="Registration Number"><input {...text('registrationNumber')} className="form-input" /></Field>
+              </div>
+            </SettingsCard>
+            <SettingsCard title="Offices">
+              <div className="grid gap-3 md:grid-cols-3">
+                <Field label="Dubai Office Address" className="md:col-span-3"><input {...text('dubaiAddress')} className="form-input" /></Field>
+                <Field label="Dubai Phone"><input {...text('dubaiPhone')} className="form-input" /></Field>
+                <Field label="Dubai Email"><input {...text('dubaiEmail')} type="email" className="form-input" /></Field>
+                <span className="hidden md:block" />
+                <Field label="Tanzania Office Address" className="md:col-span-3"><input {...text('tanzaniaAddress')} className="form-input" /></Field>
+                <Field label="Tanzania Phone"><input {...text('tanzaniaPhone')} className="form-input" /></Field>
+                <Field label="Tanzania Email"><input {...text('tanzaniaEmail')} type="email" className="form-input" /></Field>
+              </div>
+            </SettingsCard>
+            <SettingsCard title="Branches">
+              <BranchesEditor branches={form.branches} disabled={!canEdit || saving} onChange={branches => setForm(current => ({ ...current, branches }))} />
+            </SettingsCard>
+            <SettingsCard title="Notification Preferences">
+              <p className="mb-3 text-xs text-slate-500">Saved for when an SMS, WhatsApp or email provider is connected. No customer messages are sent by this system yet.</p>
+              <div className="space-y-2">
+                <Toggle label="Notify customers when shipment status changes" checked={form.notifyCustomerOnStatusChange} disabled={!canEdit || saving} onChange={checked => setForm(current => ({ ...current, notifyCustomerOnStatusChange: checked }))} />
+                <Toggle label="Notify customers when a payment is recorded" checked={form.notifyCustomerOnPayment} disabled={!canEdit || saving} onChange={checked => setForm(current => ({ ...current, notifyCustomerOnPayment: checked }))} />
+              </div>
+            </SettingsCard>
             <SettingsCard title="Terms & Conditions"><textarea value={form.termsAndConditions} onChange={event => setForm(current => ({ ...current, termsAndConditions: event.target.value }))} rows={4} className="form-input resize-none" /></SettingsCard>
-            <button disabled={saving} onClick={saveCompany} className="primary-button">Save Company Settings</button>
+            <SaveBar canEdit={canEdit} saving={saving} onSave={saveCompany} label="Save Company Settings" />
+          </div>
+        )}
+
+        {tab === 'branding' && (
+          <div className="space-y-4">
+            <SettingsCard title="Logo">
+              <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
+                <div className="flex h-28 w-48 items-center justify-center rounded-xl border border-slate-200 bg-white p-3"><img src={companyLogoUrl(form.logoPath)} alt="Current logo" className="max-h-full max-w-full object-contain" /></div>
+                <div className="space-y-2 text-sm">
+                  <input type="file" accept="image/png,image/jpeg,image/webp" disabled={!canEdit || saving} onChange={event => { const file = event.target.files?.[0]; if (file) void readLogo(file, logoPath => setForm(current => ({ ...current, logoPath }))); event.target.value = '' }} className="block text-sm" />
+                  <p className="text-xs text-slate-500">PNG, JPG or WEBP up to 300 KB. Used on the sidebar, login page, invoices, receipts, labels and packing lists.</p>
+                  {form.logoPath && <button type="button" disabled={!canEdit || saving} onClick={() => setForm(current => ({ ...current, logoPath: '' }))} className="secondary-button">Use bundled TWIGA logo</button>}
+                </div>
+              </div>
+            </SettingsCard>
+            <SettingsCard title="Brand Colours">
+              <div className="grid gap-3 md:grid-cols-3">
+                {([['primaryColor', 'Primary (blue)'], ['secondaryColor', 'Secondary accent (red)'], ['accentColor', 'Dark navy']] as const).map(([key, label]) => <Field key={key} label={label}><div className="flex gap-2"><input type="color" value={/^#[0-9a-f]{6}$/i.test(form[key]) ? form[key] : DEFAULT_SETTINGS[key]} disabled={!canEdit || saving} onChange={event => setForm(current => ({ ...current, [key]: event.target.value.toUpperCase() }))} className="h-11 w-14 rounded-lg border border-slate-200" aria-label={`${label} picker`} /><input {...text(key)} className="form-input font-mono" /></div></Field>)}
+              </div>
+              <p className="mt-3 text-xs text-slate-500">Defaults come from the official logo (#223A72 blue, #E81C24 red) and the website theme colour (#182A54). Keep enough contrast with white text.</p>
+              <button type="button" disabled={!canEdit || saving} onClick={() => setForm(current => ({ ...current, primaryColor: DEFAULT_SETTINGS.primaryColor, secondaryColor: DEFAULT_SETTINGS.secondaryColor, accentColor: DEFAULT_SETTINGS.accentColor }))} className="secondary-button mt-3">Reset to TWIGA colours</button>
+            </SettingsCard>
+            <SaveBar canEdit={canEdit} saving={saving} onSave={saveCompany} label="Save Branding" />
+          </div>
+        )}
+
+        {tab === 'documents' && (
+          <div className="space-y-4">
+            <SettingsCard title="Document Number Prefixes">
+              <p className="mb-3 text-xs text-slate-500">Numbers are allocated by the database, so they stay unique when several staff save at once. Changing a prefix only affects new documents.</p>
+              <div className="grid gap-3 md:grid-cols-2">
+                {([['trackingPrefix', 'Shipment / tracking', true], ['invoicePrefix', 'Invoice', true], ['receiptPrefix', 'Receipt', true], ['packingListPrefix', 'Packing list', true], ['grnPrefix', 'Goods Received Note (reserved)', true], ['customerPrefix', 'Customer', false]] as const).map(([key, label, dated]) => <Field key={key} label={label}><input {...text(key)} className="form-input font-mono uppercase" /><span className="mt-1 block font-mono text-[11px] text-slate-500">e.g. {dated ? previewDatedNumber(form[key] || DEFAULT_SETTINGS[key]) : previewRunningNumber(form[key] || DEFAULT_SETTINGS[key])}</span></Field>)}
+                <Field label="Time zone for the date in numbers"><input {...text('documentNumberTimezone')} placeholder="Asia/Dubai" className="form-input" /></Field>
+              </div>
+            </SettingsCard>
+            <SettingsCard title="Payment Methods & Bank Details">
+              <div className="grid gap-3 md:grid-cols-2">
+                <Field label="Payment methods (one per line)" className="md:col-span-2"><textarea value={form.paymentMethods.join('\n')} disabled={!canEdit || saving} onChange={event => setForm(current => ({ ...current, paymentMethods: event.target.value.split('\n') }))} rows={4} className="form-input resize-none" /><span className="mt-1 block text-[11px] text-slate-500">Shown when recording payments: {paymentMethodOptions(form).join(', ')}</span></Field>
+                <Field label="Bank Name"><input {...text('bankName')} className="form-input" /></Field>
+                <Field label="Account Name"><input {...text('bankAccountName')} className="form-input" /></Field>
+                <Field label="Account Number"><input {...text('bankAccount')} className="form-input" /></Field>
+                <Field label="SWIFT"><input {...text('bankSwift')} className="form-input" /></Field>
+                <Field label="IBAN"><input {...text('iban')} className="form-input" /></Field>
+                <Field label="Payment Instructions" className="md:col-span-2"><textarea {...text('paymentInstructions')} rows={2} className="form-input resize-none" /></Field>
+              </div>
+            </SettingsCard>
+            <SettingsCard title="Document Footers">
+              <div className="grid gap-3 md:grid-cols-2">
+                <Field label="Invoice Footer"><textarea {...text('invoiceFooter')} rows={2} className="form-input resize-none" /></Field>
+                <Field label="Receipt Footer"><textarea {...text('receiptFooter')} rows={2} className="form-input resize-none" /></Field>
+                <Field label="Quote Footer"><textarea {...text('quoteFooter')} rows={2} className="form-input resize-none" /></Field>
+                <Field label="Packing List Footer"><textarea {...text('packingListFooter')} rows={2} className="form-input resize-none" /></Field>
+              </div>
+            </SettingsCard>
+            <SaveBar canEdit={canEdit} saving={saving} onSave={saveCompany} label="Save Document Settings" />
           </div>
         )}
 
@@ -104,7 +208,7 @@ export default function Settings({ onNavigate }: Props) {
                   </select>
                 </Field>
                 <p className="mt-2 text-xs text-slate-500">Used by Print Sticker and Print All Item Stickers. Labels print in black and white with minimal margins.</p>
-                <button disabled={saving} onClick={saveCompany} className="primary-button mt-4">Save Printing Settings</button>
+                <div className="mt-4"><SaveBar canEdit={canEdit} saving={saving} onSave={saveCompany} label="Save Printing Settings" /></div>
               </div>
             </SettingsCard>
           </div>
@@ -112,6 +216,43 @@ export default function Settings({ onNavigate }: Props) {
       </div>
     </div>
   )
+}
+
+type TextSettingKey = { [K in keyof CompanySettings]: CompanySettings[K] extends string ? K : never }[keyof CompanySettings]
+
+const LOGO_MAX_BYTES = 300 * 1024
+
+function readLogo(file: File, onLoaded: (dataUrl: string) => void) {
+  if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) { toast.error('Use a PNG, JPG or WEBP logo.'); return }
+  if (file.size > LOGO_MAX_BYTES) { toast.error('Logo must be 300 KB or smaller.'); return }
+  const reader = new FileReader()
+  reader.onload = () => { if (typeof reader.result === 'string') onLoaded(reader.result) }
+  reader.onerror = () => toast.error('The logo could not be read.')
+  reader.readAsDataURL(file)
+}
+
+function SaveBar({ canEdit, saving, onSave, label }: { canEdit: boolean; saving: boolean; onSave: () => void; label: string }) {
+  if (!canEdit) return <p className="rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-600">You can view these settings. Only an administrator can change them.</p>
+  return <button disabled={saving} onClick={onSave} className="primary-button">{saving ? 'Saving…' : label}</button>
+}
+
+function Toggle({ label, checked, disabled, onChange }: { label: string; checked: boolean; disabled?: boolean; onChange: (checked: boolean) => void }) {
+  return <label className="flex min-h-11 items-center gap-3 text-sm text-slate-700"><input type="checkbox" checked={checked} disabled={disabled} onChange={event => onChange(event.target.checked)} className="size-4 accent-[var(--tsc-primary)]" />{label}</label>
+}
+
+function BranchesEditor({ branches, disabled, onChange }: { branches: CompanyBranch[]; disabled: boolean; onChange: (branches: CompanyBranch[]) => void }) {
+  const update = (index: number, patch: Partial<CompanyBranch>) => onChange(branches.map((branch, i) => i === index ? { ...branch, ...patch } : branch))
+  return <div className="space-y-3">
+    {branches.length === 0 && <p className="text-sm text-slate-500">No branches added yet.</p>}
+    {branches.map((branch, index) => <div key={index} className="grid gap-2 rounded-xl border border-slate-200 p-3 md:grid-cols-[1fr_1.5fr_1fr_1fr_auto]">
+      <input aria-label="Branch name" placeholder="Branch name" value={branch.name} disabled={disabled} onChange={event => update(index, { name: event.target.value })} className="form-input" />
+      <input aria-label="Branch address" placeholder="Address" value={branch.address} disabled={disabled} onChange={event => update(index, { address: event.target.value })} className="form-input" />
+      <input aria-label="Branch phone" placeholder="Phone" value={branch.phone} disabled={disabled} onChange={event => update(index, { phone: event.target.value })} className="form-input" />
+      <input aria-label="Branch email" placeholder="Email" type="email" value={branch.email} disabled={disabled} onChange={event => update(index, { email: event.target.value })} className="form-input" />
+      <button type="button" disabled={disabled} onClick={() => onChange(branches.filter((_, i) => i !== index))} className="min-h-11 rounded-lg border border-red-200 px-3 text-sm font-semibold text-red-600">Remove</button>
+    </div>)}
+    <button type="button" disabled={disabled} onClick={() => onChange([...branches, { name: '', address: '', phone: '', email: '' }])} className="secondary-button">Add branch</button>
+  </div>
 }
 
 function SettingsCard({ title, children }: { title: string; children: React.ReactNode }) { return <section className="section-surface"><h2 className="border-b bg-slate-50 px-4 py-3 text-sm font-semibold text-slate-700 sm:px-5">{title}</h2><div className="p-4 sm:p-5">{children}</div></section> }

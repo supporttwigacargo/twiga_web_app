@@ -1,0 +1,121 @@
+# Changelog
+
+## Unreleased
+
+### TWIGA STAR CARGO (copied from Kitomanga Logistics, 2026-12-03)
+- New, independent system for TWIGA STAR CARGO, copied from the Kitomanga
+  Logistics system (main @33f4978). The Kitomanga repository and database were
+  not changed.
+- Branding: name, logo, favicon, PWA/app icons, splash screens, colours (navy
+  `#223A72`, red `#E81C24`), page titles, PDFs and the Windows app now use
+  TWIGA STAR CARGO. Document numbers use the `TSC-` prefix
+  (`TSC-SHP`, `TSC-INV`, `TSC-RCP`, `TSC-PL`, `TSC-GRN`, `TSC-CUS`).
+- Migration `20261203090000_twiga_company_details.sql` fills the contact
+  details published on www.twigastarcargo.com (only blank fields).
+- Windows app restarts at version 1.0.0 with its own identifier
+  (`com.twigastarcargo.desktop`); Android and iPhone stay "Coming soon".
+
+### Shipment drafts (unfinished shipments)
+- The Create Shipment form now saves itself as a draft while staff type. Leaving
+  the page, closing the tab, losing the connection or signing out keeps
+  everything entered; the draft resumes on the same step, on any device.
+- New migration `20261202090000_shipment_drafts.sql` adds the
+  `shipment_drafts` table (private to the staff member who started it, RLS)
+  and the `save_shipment_draft` RPC. Drafts are not shipments: they get no
+  TSC-SHP/TSC-INV number and never appear in shipment lists, tracking,
+  invoices, payments or reports. A draft is deleted when its shipment is
+  created, or when the person discards it.
+- Unfinished drafts are listed on Shipments and Dashboard with Continue and
+  Discard. Each change is also kept on the device immediately and uploaded
+  when the connection allows.
+- `pnpm test:db:drafts`, `src/lib/shipmentDraft.test.ts` and a new browser
+  check cover saving, privacy, numbering and resuming.
+
+### Website tracking
+- New migration `20261201120000_website_public_tracking.sql` adds
+  `get_public_shipment_tracking(lookup_tracking_number)` for the company
+  website's `/tracking` page. It returns only tracking number, status, origin,
+  destination, shipment method, received date, latest update and a milestone
+  timeline. No customer, price, payment, invoice or internal-note data; voided
+  shipments are hidden; anon still has no table access.
+- `pnpm test:db:website-tracking` covers the projection and access rules.
+
+## 1.0.0 — 2026-12-01 — TWIGA STAR CARGO Management System
+
+First release as an independent TWIGA STAR CARGO platform, derived from an
+existing cargo management codebase. All working modules and workflows were
+preserved; nothing was rebuilt from scratch.
+
+### Branding
+- Company name **TWIGA STAR CARGO**, short name **TWIGA**, system prefix **TSC**.
+- Official logo added (transparent PNG generated from the supplied file; emblem
+  mark; favicons; PWA icons 192/512/maskable; apple-touch icon).
+- New login page: white logo plate on brand navy, verified website tagline and
+  services, no decorative glows or route art.
+- Sidebar: logo mark + name, collapsible; Modal, item details, staff
+  credentials text, public tracking header, page title, manifest, service
+  worker cache name all rebranded.
+- Package renamed `twiga-star-cargo-management-system`; Supabase
+  `project_id` `twiga-star-cargo`.
+- All previous-brand references, domains, admin emails, production project
+  URL and demo data removed.
+
+### Theme
+- Central tokens in `src/index.css`: `--tsc-primary #023A99` (logo blue),
+  `--tsc-secondary #D90714` (logo red), `--tsc-navy #022B6F` (website theme),
+  `--tsc-text #10243D`, `--tsc-bg #F4F7FB`; Tailwind `navy-*` (brand blue) and
+  `cargo-*` (brand red) scales redefined.
+- Hardcoded colours in components replaced with tokens; gradients reduced to
+  solid brand colours.
+- Company Settings colours applied at runtime (`src/lib/theme.ts`) and on PDFs.
+
+### Documents
+- Invoice: brand header colours, verified contact lines (blank fields omitted),
+  payment information block (bank, SWIFT, IBAN, instructions), invoice footer
+  and terms, signature lines (authorised / customer).
+- Receipt: now **A4** (was A5), brand header, receipt footer and terms,
+  signature lines (cashier / customer).
+- Shipping label (152×101 mm, unchanged size): navy band with logo on a white
+  plate, red accent rule, blue service badge.
+- Packing list: brand header, packing-list footer.
+- Item stickers use the logo configured in settings.
+- All documents keep one verification QR code.
+
+### Document numbering (server-side, concurrency-safe)
+- New migration `20261201090000_tsc_document_numbering_and_settings.sql`.
+- `TSC-SHP-YYYYMMDD-0001`, `TSC-INV-YYYYMMDD-0001` (same suffix as shipment),
+  `TSC-RCP-YYYYMMDD-0001`, `TSC-PL-YYYYMMDD-0001`, `TSC-CUS-0001`; `TSC-GRN`
+  reserved. Prefixes and date time zone configurable; validated by CHECK constraints.
+- Packing-list and customer numbers assigned by triggers and immutable.
+- Browser-side number generators removed.
+
+### Company settings
+- Schema now contains every column the app uses (21 were missing), plus
+  invoice/receipt/GRN/customer prefixes, time zone, payment methods, branches
+  and notification preferences; default row created.
+- New tabs: **Branding** (logo upload ≤300 KB, colours), **Documents &
+  Numbering** (prefixes with live preview, payment methods, bank details,
+  footers); Company tab gains contacts, registration, Dubai/Tanzania offices,
+  branches and notification preferences.
+- Payment-method dropdowns read from settings.
+
+### Security
+- Company settings writes restricted to Admins in RLS (was Admin + Manager);
+  all changes recorded in `company_settings_audit`.
+- Edge Functions: CORS origin configurable via `ALLOWED_ORIGIN`; password-reset
+  redirect via `APP_URL` instead of a hardcoded domain.
+- `.env.example` documents that only the publishable key may be used in the browser.
+- Netlify security headers; `robots.txt` and `noindex` for the internal app.
+
+### Tooling and tests
+- Figma Make build plugins removed from `vite.config.ts`.
+- `oxlint` added (`pnpm lint`); `pnpm check` runs everything.
+- New `supabase/tests/documentNumbering.test.mjs` (13 PostgreSQL checks)
+  replaces the previous brand-specific numbering test.
+- New `scripts/e2e` browser checks driving the real UI against all
+  migrations in in-memory PostgreSQL (synthetic data only).
+
+### Documentation
+- README, DEPLOYMENT, EXTERNAL_CREDENTIALS, OWNER_CONFIRMATION, MODULE_AUDIT,
+  TESTING_REPORT, rewritten `supabase/README.md`; agent docs and n8n templates
+  use placeholders instead of a real project URL.

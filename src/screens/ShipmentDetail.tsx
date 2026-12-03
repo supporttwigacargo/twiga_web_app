@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react'
 import { useAppStore } from '../store/useAppStore'
 import { useAuthStore, canAccess } from '../store/useAuthStore'
-import { CARGO_EXTRA_CHARGE_LABELS, CARGO_EXTRA_CHARGE_TYPES, DEFAULT_CHARGE_DIRECTION, formatAmount, shipmentStatusLabel, STATUS_ORDER } from '../types'
+import { CARGO_EXTRA_CHARGE_LABELS, CARGO_EXTRA_CHARGE_TYPES, DEFAULT_CHARGE_DIRECTION, formatAmount, paymentMethodOptions, shipmentStatusLabel, STATUS_ORDER } from '../types'
 import type { CargoExtraCharge, CargoExtraChargeType, ChargeDirection, CustomsType, Shipment, ShipmentStatus } from '../types'
 import { StatusBadge, PaymentBadge } from '../components/StatusBadge'
 import Modal from '../components/Modal'
@@ -415,7 +415,7 @@ function ShipmentDetailContent({ shipmentId, onNavigate, shipment }: Props & { s
         </div>
         <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
           {(currentUser?.role === 'Admin' || currentUser?.role === 'Manager') && hasPermission(currentUser.role, 'shipments.edit', currentUser.permissionsMode, currentUser.permissions) && hasPermission(currentUser.role, 'invoices.edit', currentUser.permissionsMode, currentUser.permissions) && !shipment.voidedAt && shipment.invoiceFinalizedAt && (
-            <button onClick={() => setEditModal(true)} className="flex min-h-11 items-center justify-center gap-1.5 rounded-lg border border-orange-200 px-3 text-xs font-semibold text-orange-700 hover:bg-orange-50"><EditIcon /> Edit Shipment</button>
+            <button onClick={() => setEditModal(true)} className="flex min-h-11 items-center justify-center gap-1.5 rounded-lg border border-navy-200 px-3 text-xs font-semibold text-navy-700 hover:bg-navy-50"><EditIcon /> Edit Shipment</button>
           )}
           <button onClick={() => { void generateInvoicePDF(shipment, customer, shipmentPayments, settings, shipmentExtraCharges, 'download').catch(() => toast.error('Invoice could not be generated. Please try again.')) }} className="flex min-h-11 items-center justify-center gap-1.5 rounded-lg border border-slate-200 px-3 text-xs font-medium text-slate-600 hover:bg-slate-50"><PrintIcon /> Print Invoice</button>
           {balance > 0 && (
@@ -425,7 +425,7 @@ function ShipmentDetailContent({ shipmentId, onNavigate, shipment }: Props & { s
           )}
           <button onClick={handlePrintLabel} className="flex min-h-11 items-center justify-center gap-1.5 rounded-lg border border-slate-200 px-3 text-xs font-medium text-slate-600 hover:bg-slate-50"><PrintIcon /> Print Label</button>
           <button onClick={handlePrintReceipt} className="flex min-h-11 items-center justify-center gap-1.5 rounded-lg border border-slate-200 px-3 text-xs font-medium text-slate-600 hover:bg-slate-50"><PrintIcon /> Print Receipt</button>
-          {shipment.items.length > 0 && <button onClick={handlePrintAllItemStickers} className="flex min-h-11 items-center justify-center gap-1.5 rounded-lg border border-orange-200 px-3 text-xs font-semibold text-orange-700 hover:bg-orange-50"><PrintIcon /> Print All {shipment.items.length} Stickers</button>}
+          {shipment.items.length > 0 && <button onClick={handlePrintAllItemStickers} className="flex min-h-11 items-center justify-center gap-1.5 rounded-lg border border-navy-200 px-3 text-xs font-semibold text-navy-700 hover:bg-navy-50"><PrintIcon /> Print All {shipment.items.length} Stickers</button>}
           <button onClick={() => setStatusModal(true)} className="flex min-h-11 items-center justify-center gap-1.5 rounded-lg border border-slate-200 px-3 text-xs font-medium text-slate-600 hover:bg-slate-50"><EditIcon /> Update Status</button>
           <button onClick={() => setHoldModal(true)} className={`flex min-h-11 items-center justify-center gap-1.5 rounded-lg border px-3 text-xs font-semibold ${shipment.isOnHold ? 'border-emerald-200 text-emerald-700 hover:bg-emerald-50' : 'border-red-200 text-red-600 hover:bg-red-50'}`}>{shipment.isOnHold ? 'Release Hold' : 'Place On Hold'}</button>
           <button onClick={() => setQrModal(true)} className="flex min-h-11 items-center justify-center gap-1.5 rounded-lg border border-slate-200 px-3 text-xs font-medium text-slate-600 hover:bg-slate-50"><QrIcon /> QR Code</button>
@@ -447,15 +447,15 @@ function ShipmentDetailContent({ shipmentId, onNavigate, shipment }: Props & { s
         {/* Panel A */}
         <div className="space-y-4">
           <PanelCard title="Shipment Information" icon={<BoxIcon />}>
-            <div className="flex items-center gap-3 p-3 rounded-xl mb-4" style={{ backgroundColor: 'rgb(12,28,53)' }}>
+            <div className="flex items-center gap-3 p-3 rounded-xl mb-4" style={{ backgroundColor: 'var(--tsc-navy)' }}>
               <div className="flex-1 text-center">
                 <div className="text-xs text-slate-400 mb-1">Origin</div>
                 <div className="text-xs font-semibold text-white leading-snug">{shipment.origin}</div>
               </div>
               <div className="flex flex-col items-center gap-1 px-2">
-                <div className="size-2 rounded-full" style={{ backgroundColor: 'rgb(249,115,22)' }} />
+                <div className="size-2 rounded-full" style={{ backgroundColor: 'var(--tsc-primary)' }} />
                 <div className="w-16 h-px bg-slate-600 relative">
-                  <div className="absolute inset-y-0 left-0 transition-all" style={{ width: `${paidPct}%`, backgroundColor: 'rgb(249,115,22)' }} />
+                  <div className="absolute inset-y-0 left-0 transition-all" style={{ width: `${paidPct}%`, backgroundColor: 'var(--tsc-primary)' }} />
                 </div>
                 <PlaneIconSm />
               </div>
@@ -498,7 +498,7 @@ function ShipmentDetailContent({ shipmentId, onNavigate, shipment }: Props & { s
                       const allocated = allocatedQuantity(item.id, packingAllocations, packingLists)
                       const available = availableQuantity(item, packingAllocations, packingLists)
                       return <div key={item.id || item.itemNumber} className="rounded-xl border border-slate-200 p-3">
-                        <div className="flex items-start gap-3"><div className="min-w-0 flex-1"><div className="font-semibold text-sm text-slate-800">{item.itemNumber}. {item.description}</div><div className="font-mono text-[11px] font-semibold text-orange-700 mt-0.5">{item.itemCode || 'Item code pending'}</div><div className="text-xs text-slate-500 mt-1">Original {formatPackingQuantity(item.quantity)} {item.unit} · Allocated {formatPackingQuantity(allocated)} · Available {formatPackingQuantity(available)}</div></div></div>
+                        <div className="flex items-start gap-3"><div className="min-w-0 flex-1"><div className="font-semibold text-sm text-slate-800">{item.itemNumber}. {item.description}</div><div className="font-mono text-[11px] font-semibold text-navy-700 mt-0.5">{item.itemCode || 'Item code pending'}</div><div className="text-xs text-slate-500 mt-1">Original {formatPackingQuantity(item.quantity)} {item.unit} · Allocated {formatPackingQuantity(allocated)} · Available {formatPackingQuantity(available)}</div></div></div>
                         {item.itemCode && <div className="mt-2 grid gap-2 sm:grid-cols-3"><button onClick={() => { setItemQrCode(item.itemCode!); setStickerCopies(1) }} className="secondary-button min-h-11 text-xs">View QR</button><button onClick={() => handlePrintItemSticker(item.itemCode!)} className="secondary-button min-h-11 text-xs">Print Sticker</button><button onClick={() => onNavigate('item-detail', item.itemCode)} className="secondary-button min-h-11 text-xs">Item Details</button></div>}
                       </div>
                     })}
@@ -523,7 +523,7 @@ function ShipmentDetailContent({ shipmentId, onNavigate, shipment }: Props & { s
               )}
               {shipment.rateOverridden && <div className="rounded-lg bg-amber-50 border border-amber-200 p-2 text-xs text-amber-800">Authorized rate override applied. Internal reason is retained in the audit trail.</div>}
               {shipment.exchangeRateDate && (
-                <div className="rounded-xl bg-blue-50 border border-blue-100 p-3 text-xs text-blue-800">
+                <div className="rounded-xl bg-navy-50 border border-navy-100 p-3 text-xs text-navy-800">
                   <div className="font-semibold mb-1">Exchange-rate snapshot · {shipment.exchangeRateDate}</div>
                   <div>USD/TZS: {shipment.usdToTzsRateUsed ?? '—'} · USD/AED: {shipment.usdToAedRateUsed ?? '—'}</div>
                   <div className="mt-1">Invoice {shipment.invoiceNumber} · Revision {shipment.invoiceRevision ?? 1}: {formatAmount(invoiceTotal, invoiceCurrency)}</div>
@@ -550,7 +550,7 @@ function ShipmentDetailContent({ shipmentId, onNavigate, shipment }: Props & { s
                 {financial.billableExtraCharges > 0 && <FinRow label="Billable Extra Charges" value={financial.billableExtraCharges} currency={invoiceCurrency} />}
                 <div className="border-t border-slate-200 pt-2 flex justify-between items-center">
                   <span className="font-semibold text-slate-800">Total Due</span>
-                  <span className="font-bold tabular text-base" style={{ color: 'rgb(12,28,53)' }}>{formatAmount(invoiceTotal, invoiceCurrency)}</span>
+                  <span className="font-bold tabular text-base" style={{ color: 'var(--tsc-text)' }}>{formatAmount(invoiceTotal, invoiceCurrency)}</span>
                 </div>
                 <div className="flex justify-between items-center">
                   <span className="text-slate-500">Amount Paid</span>
@@ -651,7 +651,7 @@ function ShipmentDetailContent({ shipmentId, onNavigate, shipment }: Props & { s
                   const isCurrent = state === 'current'
                   return (
                     <div key={s} className={`flex-1 min-w-[60px] text-center text-[10px] py-1 rounded font-medium transition-colors ${isCurrent ? 'text-white' : isDone ? 'bg-navy-100 text-navy-700' : 'bg-slate-100 text-slate-400'}`}
-                      style={isCurrent ? { backgroundColor: 'rgb(12,28,53)' } : undefined}>
+                      style={isCurrent ? { backgroundColor: 'var(--tsc-navy)' } : undefined}>
                       {shipmentStatusLabel(s)}
                     </div>
                   )
@@ -702,7 +702,7 @@ function ShipmentDetailContent({ shipmentId, onNavigate, shipment }: Props & { s
           <div>
             <label className="block text-xs font-medium text-slate-500 mb-1">Payment Method</label>
             <select value={payForm.method} onChange={e => setPayForm(f => ({ ...f, method: e.target.value }))} className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none">
-              {['Bank Transfer','Cash','M-Pesa','Tigopesa','Airtel Money','Cheque','Online Transfer'].map(m => <option key={m} value={m}>{m}</option>)}
+              {paymentMethodOptions(settings).map(m => <option key={m} value={m}>{m}</option>)}
             </select>
           </div>
           <div>
@@ -715,7 +715,7 @@ function ShipmentDetailContent({ shipmentId, onNavigate, shipment }: Props & { s
           </div>
           <div className="flex gap-2 pt-1">
             <button onClick={() => { setPaymentModal(false); setPayErrors({}) }} disabled={paymentSaving} className="flex-1 px-4 py-2 text-sm border border-slate-200 rounded-lg text-slate-600 hover:bg-slate-50 disabled:opacity-50">Cancel</button>
-            <button onClick={handlePaymentSave} disabled={paymentSaving} className="flex-1 px-4 py-2 text-sm font-semibold text-white rounded-lg disabled:cursor-not-allowed disabled:opacity-60" style={{ backgroundColor: 'rgb(249,115,22)' }}>{paymentSaving ? 'Recording…' : 'Record & Print Receipt'}</button>
+            <button onClick={handlePaymentSave} disabled={paymentSaving} className="flex-1 px-4 py-2 text-sm font-semibold text-white rounded-lg disabled:cursor-not-allowed disabled:opacity-60" style={{ backgroundColor: 'var(--tsc-primary)' }}>{paymentSaving ? 'Recording…' : 'Record & Print Receipt'}</button>
           </div>
         </div>
       </Modal>
@@ -726,7 +726,7 @@ function ShipmentDetailContent({ shipmentId, onNavigate, shipment }: Props & { s
           {chargeForm.chargeType === 'other' && <div><label className="mb-1 block text-xs font-medium text-slate-500">Custom Label *</label><input disabled={chargeBusy} value={chargeForm.customLabel} onChange={event => setChargeForm(form => ({ ...form, customLabel: event.target.value }))} className={`form-input ${chargeErrors.customLabel ? 'border-red-300' : ''}`} />{chargeErrors.customLabel && <p className="mt-1 text-xs text-red-500">{chargeErrors.customLabel}</p>}</div>}
           <div><label className="mb-1 block text-xs font-medium text-slate-500">Financial Treatment *</label><select disabled={chargeBusy || chargeForm.chargeType === 'supplier_payment'} value={chargeForm.direction} onChange={event => setChargeForm(form => ({ ...form, direction: event.target.value as ChargeDirection }))} className={`form-input ${chargeErrors.direction ? 'border-red-300' : ''}`}><option value="billable_to_customer">Billable to customer</option><option value="company_expense">Company expense</option></select>{chargeErrors.direction && <p className="mt-1 text-xs text-red-500">{chargeErrors.direction}</p>}{chargeForm.chargeType === 'supplier_payment' && <p className="mt-1 text-[11px] text-slate-400">Supplier Payment is always recorded as a company expense.</p>}</div>
           <div className="grid gap-3 sm:grid-cols-2"><div><label className="mb-1 block text-xs font-medium text-slate-500">Amount ({invoiceCurrency}) *</label><input disabled={chargeBusy} type="number" min="0.01" step="0.01" value={chargeForm.amount} onChange={event => setChargeForm(form => ({ ...form, amount: event.target.value }))} className={`form-input ${chargeErrors.amount ? 'border-red-300' : ''}`} />{chargeErrors.amount && <p className="mt-1 text-xs text-red-500">{chargeErrors.amount}</p>}</div><div><label className="mb-1 block text-xs font-medium text-slate-500">Charge Date *</label><input disabled={chargeBusy} type="date" value={chargeForm.chargeDate} onChange={event => setChargeForm(form => ({ ...form, chargeDate: event.target.value }))} className={`form-input ${chargeErrors.chargeDate ? 'border-red-300' : ''}`} />{chargeErrors.chargeDate && <p className="mt-1 text-xs text-red-500">{chargeErrors.chargeDate}</p>}</div></div>
-          {chargeForm.direction === 'company_expense' && <div><label className="mb-1 block text-xs font-medium text-slate-500">Payment Method</label><select disabled={chargeBusy} value={chargeForm.paymentMethod} onChange={event => setChargeForm(form => ({ ...form, paymentMethod: event.target.value }))} className="form-input">{['Bank Transfer','Cash','M-Pesa','Tigopesa','Airtel Money','Cheque','Online Transfer'].map(method => <option key={method} value={method}>{method}</option>)}</select></div>}
+          {chargeForm.direction === 'company_expense' && <div><label className="mb-1 block text-xs font-medium text-slate-500">Payment Method</label><select disabled={chargeBusy} value={chargeForm.paymentMethod} onChange={event => setChargeForm(form => ({ ...form, paymentMethod: event.target.value }))} className="form-input">{paymentMethodOptions(settings).map(method => <option key={method} value={method}>{method}</option>)}</select></div>}
           <div><label className="mb-1 block text-xs font-medium text-slate-500">Note</label><textarea disabled={chargeBusy} rows={2} value={chargeForm.note} onChange={event => setChargeForm(form => ({ ...form, note: event.target.value }))} className="form-input resize-none" /></div>
           <div className="flex gap-2 pt-1"><button disabled={chargeBusy} onClick={() => { setChargeModal(false); setEditingCharge(null); setChargeErrors({}) }} className="secondary-button min-h-11 flex-1 disabled:opacity-50">Cancel</button><button disabled={chargeBusy} onClick={handleChargeSave} className="primary-button min-h-11 flex-1 disabled:opacity-50">{chargeBusy ? 'Saving…' : editingCharge ? 'Save Changes' : 'Add Charge'}</button></div>
         </div>
@@ -745,7 +745,7 @@ function ShipmentDetailContent({ shipmentId, onNavigate, shipment }: Props & { s
           <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs">
             <div className="text-slate-400">Current Status</div>
             <div className="mt-1 font-bold text-slate-800">{shipmentStatusLabel(shipment.status)}</div>
-            {nextStatus && <div className="mt-2 text-slate-500">Next logical stage: <span className="font-semibold text-orange-700">{shipmentStatusLabel(nextStatus)}</span></div>}
+            {nextStatus && <div className="mt-2 text-slate-500">Next logical stage: <span className="font-semibold text-navy-700">{shipmentStatusLabel(nextStatus)}</span></div>}
           </div>
           <div>
             <label className="block text-xs font-medium text-slate-500 mb-1">New Status <span className="text-red-500">*</span></label>
@@ -774,7 +774,7 @@ function ShipmentDetailContent({ shipmentId, onNavigate, shipment }: Props & { s
           {statusForm.status && isCorrection(shipment.status, statusForm.status) && <div><label className="block text-xs font-semibold text-amber-700 mb-1">Reason for Status Correction *</label><textarea value={statusForm.correctionReason} onChange={event => setStatusForm(form => ({ ...form, correctionReason: event.target.value }))} rows={2} className={`form-input resize-none ${statusErrors.correctionReason ? 'border-red-300' : 'border-amber-300'}`} />{statusErrors.correctionReason && <p className="mt-1 text-xs text-red-500">{statusErrors.correctionReason}</p>}</div>}
           <div className="flex gap-2 pt-1">
             <button onClick={() => { setStatusModal(false); setStatusErrors({}) }} disabled={statusSaving} className="flex-1 py-2 text-sm border border-slate-200 rounded-lg text-slate-600 hover:bg-slate-50 disabled:opacity-50">Cancel</button>
-            <button onClick={handleStatusUpdate} disabled={statusSaving || availableTransitions.length === 0} className="flex-1 py-2 text-sm font-semibold text-white rounded-lg disabled:opacity-40" style={{ backgroundColor: 'rgb(12,28,53)' }}>{statusSaving ? 'Updating…' : 'Update Status'}</button>
+            <button onClick={handleStatusUpdate} disabled={statusSaving || availableTransitions.length === 0} className="flex-1 py-2 text-sm font-semibold text-white rounded-lg disabled:opacity-40" style={{ backgroundColor: 'var(--tsc-navy)' }}>{statusSaving ? 'Updating…' : 'Update Status'}</button>
           </div>
         </div>
       </Modal>
@@ -963,5 +963,5 @@ const QrIcon = () => <svg className="size-3.5" fill="none" stroke="currentColor"
 const ExternalIcon = () => <svg className="size-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" /></svg>
 const TrashIcon = () => <svg className="size-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
 const TrashIconSm = () => <svg className="size-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
-const PlaneIconSm = () => <svg className="size-3" style={{ color: 'rgb(249,115,22)' }} fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8" /></svg>
+const PlaneIconSm = () => <svg className="size-3" style={{ color: 'var(--tsc-primary)' }} fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8" /></svg>
 

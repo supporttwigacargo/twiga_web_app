@@ -10,7 +10,7 @@ This change prepares access. It does not deploy a function, apply a production m
 4. In n8n create a separate **Header Auth** credential for each agent: name `Authorization`, value `Bearer <connection key>`. Never give an agent a staff password, Supabase secret/service-role key or shared Admin login.
 5. Import the matching example from `docs/n8n/`, select its Header Auth credential, and run **Connection check**. The workflows are inactive and start with a manual trigger. Add the HTTP Request node to your existing agent workflow only after this check passes.
 
-Endpoint: `POST https://pacxxkmttvvestwjskjq.supabase.co/functions/v1/agent-api`
+Endpoint: `POST https://YOUR-PROJECT-REF.supabase.co/functions/v1/agent-api` (your own TWIGA Supabase project)
 
 All normal responses are `{ "data": ... }`. Errors use `code` and HTTP 400/401/403/404/409/429/502. Tokens are hashed before the database call and stored only as SHA-256 digests plus a display prefix. Connection owners must remain active, have completed required password changes and retain the action's permission. Each connection allows 60 valid requests/minute, shared across API instances. Anonymous malformed requests still need the hosting platform's normal abuse controls.
 
@@ -65,10 +65,5 @@ The API returns a **PENDING** proposal; never tell a customer it is paid or post
 
 ## Validation and activation
 
-- App TypeScript, build and 60 domain tests pass locally.
-- Four contract tests and three Deno HTTP/PDF tests pass locally.
-- All repository migrations apply to isolated PostgreSQL 17 with auth/storage stubs; `supabase/tests/agent_approvals_qa.sql` verifies scopes, no posting before approval, all four existing accounting RPCs, replay protection, stale proposals, expiry, forced-password gate, revocation, rate limit, balanced journals and grants. Synthetic fixtures roll back. This is not full hosted Supabase/Auth/Storage validation.
-- GitHub main was missing imported brand/PDF modules and a referenced number test. This branch restores TWIGA defaults and aligns affected types. The expense UI now uses the existing atomic `record_expense` RPC and its supplied idempotency key, matching the agent approval path.
-- Before production activation: compare the hosted schema with these migrations, run a staging authenticated UI review, test an actual authorized shipment, check PDF names/layout and connect each n8n credential separately. No production financial test entries were created.
-
-Read-only live tracking check on 2026-10-15: the shared RPC responded 200/null for a deliberately unknown reference. `https://www.twiga-starcargo.com/api/tracking` responded 404 for that reference. Neither check verifies a real shipment status.
+- All repository migrations apply to an isolated PostgreSQL (PGlite) with auth/storage stubs; `supabase/tests/agent_approvals_qa.sql` covers scopes, no posting before approval, replay protection, stale proposals, expiry, revocation, rate limits, balanced journals and grants. This is not full hosted Supabase/Auth/Storage validation.
+- Before production activation: create the TWIGA Supabase project, apply the migrations, run an authenticated staging review, test a real authorised shipment, check PDF layout and connect each n8n credential separately (see `docs/n8n/`). Never reuse credentials from another company's system.

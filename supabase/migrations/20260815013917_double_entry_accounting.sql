@@ -1,4 +1,4 @@
--- TWIGA double-entry accounting foundation.
+-- TWIGA STAR CARGO double-entry accounting foundation.
 -- Additive only: legacy invoices, payments and expenses remain intact. Historical
 -- records are previewed before backfill; Production application requires a
 -- separately reviewed dry run and explicit authorization.

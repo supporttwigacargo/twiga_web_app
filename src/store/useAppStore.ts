@@ -10,8 +10,7 @@ import type {
 import { DEFAULT_SETTINGS } from '../types'
 import { paymentErrorMessage, statusErrorMessage, extraChargeErrorMessage, shipmentCreateErrorMessage } from '../lib/domainErrors'
 import {
-  generateId, nextReceiptNumber,
-  nextPackingListNumber, todayDate,
+  generateId, todayDate,
 } from '../lib/autoNumber'
 import { supabase } from '../lib/supabase'
 
@@ -23,7 +22,7 @@ import { supabase } from '../lib/supabase'
 
 function mapCustomer(r: any): Customer {
   return {
-    id: r.id, name: r.name, company: r.company, phone: r.phone, email: r.email,
+    id: r.id, customerCode: r.customer_code ?? undefined, name: r.name, company: r.company, phone: r.phone, email: r.email,
     address: r.address, city: r.city, notes: r.notes ?? undefined,
     archivedAt: r.archived_at ?? undefined, archivedBy: r.archived_by ?? undefined, archivedReason: r.archived_reason ?? undefined,
     createdAt: r.created_at, updatedAt: r.updated_at,
@@ -224,8 +223,18 @@ function mapSettings(r: any): CompanySettings {
     invoiceFooter: r.invoice_footer ?? '', receiptFooter: r.receipt_footer ?? '',
     quoteFooter: r.quote_footer ?? '', packingListFooter: r.packing_list_footer ?? '',
     poweredByText: r.powered_by_text ?? '',
-    trackingPrefix: r.tracking_prefix ?? '', packingListPrefix: r.packing_list_prefix ?? '',
-    primaryColor: r.primary_color ?? '#0c1c35', secondaryColor: r.secondary_color ?? '#0a84d3', accentColor: r.accent_color ?? '#48ad45',
+    trackingPrefix: r.tracking_prefix || DEFAULT_SETTINGS.trackingPrefix,
+    packingListPrefix: r.packing_list_prefix || DEFAULT_SETTINGS.packingListPrefix,
+    invoicePrefix: r.invoice_prefix || DEFAULT_SETTINGS.invoicePrefix,
+    receiptPrefix: r.receipt_prefix || DEFAULT_SETTINGS.receiptPrefix,
+    grnPrefix: r.grn_prefix || DEFAULT_SETTINGS.grnPrefix,
+    customerPrefix: r.customer_prefix || DEFAULT_SETTINGS.customerPrefix,
+    documentNumberTimezone: r.document_number_timezone || DEFAULT_SETTINGS.documentNumberTimezone,
+    paymentMethods: Array.isArray(r.payment_methods) ? r.payment_methods : DEFAULT_SETTINGS.paymentMethods,
+    branches: Array.isArray(r.branches) ? r.branches : [],
+    notifyCustomerOnStatusChange: r.notify_customer_on_status_change ?? false,
+    notifyCustomerOnPayment: r.notify_customer_on_payment ?? false,
+    primaryColor: r.primary_color || DEFAULT_SETTINGS.primaryColor, secondaryColor: r.secondary_color || DEFAULT_SETTINGS.secondaryColor, accentColor: r.accent_color || DEFAULT_SETTINGS.accentColor,
     termsAndConditions: r.terms_and_conditions,
   }
 }
@@ -838,12 +847,10 @@ export const useAppStore = create<AppState>()((set, get) => ({
 
   // --- Packing Lists ---
   addPackingList: async (data) => {
-    const listId = nextPackingListNumber(
-      get().packingLists.map(p => p.listId),
-      get().settings.packingListPrefix,
-    )
+    // list_id is assigned by the database (assign_packing_list_number trigger)
+    // so numbers are unique under concurrent use; this value is a placeholder.
     const row = {
-      id: generateId(), list_id: listId, status: data.status, shipment_ids: data.shipmentIds,
+      id: generateId(), list_id: `PENDING-${generateId()}`, status: data.status, shipment_ids: data.shipmentIds,
       origin: data.origin, destination: data.destination, shipment_type: data.shipmentType,
       notes: data.notes ?? null, created_at: todayDate(), updated_at: todayDate(),
       dispatched_at: data.dispatchedAt ?? null, created_by: data.createdBy,
@@ -1168,6 +1175,15 @@ export const useAppStore = create<AppState>()((set, get) => ({
     if (data.poweredByText !== undefined) patch.powered_by_text = data.poweredByText
     if (data.trackingPrefix !== undefined) patch.tracking_prefix = data.trackingPrefix
     if (data.packingListPrefix !== undefined) patch.packing_list_prefix = data.packingListPrefix
+    if (data.invoicePrefix !== undefined) patch.invoice_prefix = data.invoicePrefix
+    if (data.receiptPrefix !== undefined) patch.receipt_prefix = data.receiptPrefix
+    if (data.grnPrefix !== undefined) patch.grn_prefix = data.grnPrefix
+    if (data.customerPrefix !== undefined) patch.customer_prefix = data.customerPrefix
+    if (data.documentNumberTimezone !== undefined) patch.document_number_timezone = data.documentNumberTimezone
+    if (data.paymentMethods !== undefined) patch.payment_methods = data.paymentMethods
+    if (data.branches !== undefined) patch.branches = data.branches
+    if (data.notifyCustomerOnStatusChange !== undefined) patch.notify_customer_on_status_change = data.notifyCustomerOnStatusChange
+    if (data.notifyCustomerOnPayment !== undefined) patch.notify_customer_on_payment = data.notifyCustomerOnPayment
     if (data.primaryColor !== undefined) patch.primary_color = data.primaryColor
     if (data.secondaryColor !== undefined) patch.secondary_color = data.secondaryColor
     if (data.accentColor !== undefined) patch.accent_color = data.accentColor

@@ -32,7 +32,7 @@ export default function ScanItem({ onNavigate }: Props) {
               {results.map(({ item, shipment, customer }) => {
                 const allocated = allocatedQuantity(item.id, packingAllocations, packingLists)
                 return <button key={item.id || `${shipment.id}-${item.itemNumber}`} onClick={() => item.itemCode && onNavigate('item-detail', item.itemCode)} className="w-full p-4 text-left hover:bg-slate-50 flex flex-wrap items-center gap-3">
-                  <div className="min-w-0 flex-1"><div className="font-mono text-xs font-bold text-[#0c1c35]">{item.itemCode}</div><div className="font-semibold text-slate-800">{item.description}</div><div className="text-xs text-slate-500">{customer?.company || customer?.name || shipment.customerNameSnapshot} · {shipment.trackingNumber}</div></div>
+                  <div className="min-w-0 flex-1"><div className="font-mono text-xs font-bold text-ink">{item.itemCode}</div><div className="font-semibold text-slate-800">{item.description}</div><div className="text-xs text-slate-500">{customer?.company || customer?.name || shipment.customerNameSnapshot} · {shipment.trackingNumber}</div></div>
                   <div className="text-right text-xs"><div className="font-semibold text-slate-700">Original {formatPackingQuantity(item.quantity)} {item.unit}</div><div className="text-amber-700">Allocated {formatPackingQuantity(allocated)}</div><div className="text-emerald-700">Available {formatPackingQuantity(availableQuantity(item, packingAllocations, packingLists))}</div></div>
                 </button>
               })}

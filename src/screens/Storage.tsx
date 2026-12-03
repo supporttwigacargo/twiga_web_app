@@ -199,7 +199,7 @@ export default function Storage({ onNavigate }: Props) {
                     <td className="px-4 py-3.5 text-xs text-slate-400">{row.lastUpdated ? new Date(row.lastUpdated).toLocaleDateString() : '—'}</td>
                     <td className="px-4 py-3.5">
                       {canManageReturns && row.storageQuantity > 0 && (
-                        <button onClick={e => { e.stopPropagation(); openReturnModal(row) }} className="text-xs font-semibold text-orange-600 hover:underline">Return</button>
+                        <button onClick={e => { e.stopPropagation(); openReturnModal(row) }} className="text-xs font-semibold text-navy-600 hover:underline">Return</button>
                       )}
                     </td>
                   </tr>
@@ -249,7 +249,7 @@ export default function Storage({ onNavigate }: Props) {
         {!detailLoading && detail && (
           <div className="space-y-4">
             <div>
-              <div className="text-xs font-bold tracking-[0.2em] text-orange-600">{detail.itemCode || 'ITEM'}</div>
+              <div className="text-xs font-bold tracking-[0.2em] text-navy-600">{detail.itemCode || 'ITEM'}</div>
               <h3 className="mt-1 text-lg font-bold text-slate-900">{detail.description}</h3>
               <p className="text-xs text-slate-500">{detail.customerName} · {detail.trackingNumber} · <StatusBadge status={detail.shipmentStatus} /></p>
             </div>

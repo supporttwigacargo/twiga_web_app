@@ -1,3 +1,4 @@
+import ShipmentDraftsPanel from '../components/ShipmentDraftsPanel'
 import { useMemo } from 'react'
 import { useAppStore } from '../store/useAppStore'
 import { useRatesStore } from '../store/useRatesStore'
@@ -48,6 +49,8 @@ export default function Dashboard({ onNavigate, onViewShipmentsByStatus }: Props
         </div>
       </div>
 
+      <ShipmentDraftsPanel onNavigate={onNavigate} limit={3} />
+
       <div className={`rounded-xl border p-4 flex flex-wrap items-center gap-4 ${todayFx ? 'bg-emerald-50 border-emerald-200' : 'bg-amber-50 border-amber-200'}`}>
         <div className="min-w-0 flex-1 basis-60">
           <div className="text-xs font-bold uppercase tracking-wide">Today's Exchange Rates</div>
@@ -58,7 +61,7 @@ export default function Dashboard({ onNavigate, onViewShipmentsByStatus }: Props
 
       {/* KPI row */}
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <KpiCard value={kpis.receivedToday} label="Received Today" trend={today} color="text-blue-600" bg="bg-blue-50" icon={<InboxIcon />} />
+        <KpiCard value={kpis.receivedToday} label="Received Today" trend={today} color="text-navy-600" bg="bg-navy-50" icon={<InboxIcon />} />
         <KpiCard value={kpis.waitingDispatch} label="Awaiting Dispatch" trend="Needs attention" color="text-amber-600" bg="bg-amber-50" icon={<ClockIcon />} />
         <KpiCard value={kpis.arrived} label="Arrived — Pending" trend="Ready / At port" color="text-emerald-600" bg="bg-emerald-50" icon={<AnchorIcon />} />
         <KpiCard
@@ -88,7 +91,7 @@ export default function Dashboard({ onNavigate, onViewShipmentsByStatus }: Props
 function QuickAction({ icon, label, sub, accent, onClick }: { icon: React.ReactNode; label: string; sub: string; accent?: boolean; onClick: () => void }) {
   return (
     <button onClick={onClick} className={`premium-card premium-card-hover flex items-center gap-3 p-4 text-left active:translate-y-0 ${accent ? 'border-transparent text-white' : ''}`}
-      style={accent ? { background: 'linear-gradient(135deg, #024fa1, #0a84d3)', boxShadow: '0 12px 28px rgba(2,79,161,.22)' } : undefined}>
+      style={accent ? { background: 'var(--tsc-primary)' } : undefined}>
       <div className={`rounded-xl p-2.5 ${accent ? 'bg-white/15 text-white' : 'bg-navy-50 text-navy-600'}`}>{icon}</div>
       <div>
         <div className={`font-semibold text-sm ${accent ? 'text-white' : 'text-slate-800'}`}>{label}</div>

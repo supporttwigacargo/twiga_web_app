@@ -179,7 +179,7 @@ export function itemCodeFromQrValue(value: string): string {
   const trimmed = value.trim()
   if (!trimmed) return ''
   try {
-    const url = new URL(trimmed, 'https://twiga-star.invalid')
+    const url = new URL(trimmed, 'https://app.invalid')
     const queryCode = url.searchParams.get('item')
     if (queryCode) return decodeURIComponent(queryCode).trim()
     const routeMatch = url.pathname.match(/\/items?\/([^/]+)$/i)

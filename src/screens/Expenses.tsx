@@ -223,7 +223,7 @@ export default function Expenses({ onNavigate }: Props) {
           </FormRow>
           <div className="flex gap-2 pt-1">
             <button onClick={() => setModal(null)} disabled={saving} className="flex-1 py-2 text-sm border border-slate-200 rounded-lg text-slate-600 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50">Cancel</button>
-            <button onClick={handleSave} disabled={saving} className="flex-1 py-2 text-sm font-semibold text-white rounded-lg disabled:cursor-not-allowed disabled:opacity-60" style={{ backgroundColor: 'rgb(249,115,22)' }}>
+            <button onClick={handleSave} disabled={saving} className="flex-1 py-2 text-sm font-semibold text-white rounded-lg disabled:cursor-not-allowed disabled:opacity-60" style={{ backgroundColor: 'var(--tsc-primary)' }}>
               {saving ? 'Saving…' : modal === 'add' ? 'Add Expense' : 'Save Changes'}
             </button>
           </div>

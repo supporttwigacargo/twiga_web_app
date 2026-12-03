@@ -1,4 +1,4 @@
--- TWIGA staff management and active-session enforcement.
+-- TWIGA STAR CARGO staff management and active-session enforcement.
 -- Additive only: existing Auth users and business data are preserved.
 
 alter table public.staff_profiles

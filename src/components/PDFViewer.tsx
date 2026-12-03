@@ -17,7 +17,7 @@ export default function PDFViewer({ url, title, onClose, onDownload }: Props) {
   return (
     <div className="fixed inset-0 z-50 flex h-[100dvh] flex-col bg-black/85 pb-[env(safe-area-inset-bottom)]">
       {/* Header toolbar */}
-      <div className="flex flex-shrink-0 flex-wrap items-center gap-2 bg-[#0c1c35] px-3 py-2 pt-[max(0.5rem,env(safe-area-inset-top))] sm:gap-3 sm:px-4 sm:py-3">
+      <div className="flex flex-shrink-0 flex-wrap items-center gap-2 bg-navy-900 px-3 py-2 pt-[max(0.5rem,env(safe-area-inset-top))] sm:gap-3 sm:px-4 sm:py-3">
         <div className="flex items-center gap-2.5 flex-1 min-w-0">
           <DocIcon />
           <span className="text-white text-sm font-semibold truncate">{title}</span>
@@ -26,7 +26,7 @@ export default function PDFViewer({ url, title, onClose, onDownload }: Props) {
           {onDownload && (
             <button onClick={onDownload}
               className="flex min-h-11 items-center justify-center gap-1.5 rounded-lg px-2 text-xs font-semibold text-white transition-colors hover:opacity-90 sm:px-3"
-              style={{ backgroundColor: 'rgb(249,115,22)' }}>
+              style={{ backgroundColor: 'var(--tsc-primary)' }}>
               <DownloadIcon /> Download
             </button>
           )}

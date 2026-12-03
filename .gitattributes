@@ -156,3 +156,21 @@
 public/icon-192.png          -filter -diff -merge -text
 public/icon-512.png          -filter -diff -merge -text
 public/maskable-icon-512.png -filter -diff -merge -text
+public/apple-touch-icon.png          -filter -diff -merge -text
+public/favicon.png                   -filter -diff -merge -text
+public/favicon-32.png                -filter -diff -merge -text
+public/brand/twiga-logo-full.png -filter -diff -merge -text
+public/brand/twiga-mark.png      -filter -diff -merge -text
+src/imports/twiga-logo.png       -filter -diff -merge -text
+src/imports/twiga-mark.png       -filter -diff -merge -text
+
+# Installable apps — icons, splash screens, the Gradle wrapper and the
+# published installers must be real files in git (no LFS push access here,
+# and Vercel serves /downloads straight from the repository).
+android/**/*.png                 -filter -diff -merge -text
+android/**/*.jar                 -filter -diff -merge -text
+ios/**/*.png                     -filter -diff -merge -text
+native/**/*.png                  -filter -diff -merge -text
+desktop/src-tauri/icons/*        -filter -diff -merge -text
+public/downloads/*.exe           -filter -diff -merge -text
+public/downloads/*.apk           -filter -diff -merge -text

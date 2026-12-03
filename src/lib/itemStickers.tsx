@@ -1,8 +1,9 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { QRCodeSVG } from 'qrcode.react'
-import twigaStarLogo from '../imports/twiga-star-logo.png'
+import defaultLogo from '../imports/twiga-logo.png'
 import type { CompanySettings, Customer, ItemStickerSize, Shipment, ShipmentItem } from '../types'
 import { barcodePngDataUrl } from './barcode.ts'
+import { companyLogoUrl } from './companyBranding'
 
 export interface StickerEntry {
   item: ShipmentItem
@@ -29,7 +30,7 @@ function escapeHtml(value: string): string {
   })[character] || character)
 }
 
-function stickerMarkup(entry: StickerEntry, size: ItemStickerSize, origin: string, logoUrl: string): string {
+function stickerMarkup(entry: StickerEntry, size: ItemStickerSize, origin: string, logoUrl: string, brandName: string): string {
   const dimensions = SIZE_MM[size]
   const itemCode = entry.item.itemCode || `${entry.shipment.trackingNumber}-${String(entry.item.itemNumber).padStart(2, '0')}`
   const qr = renderToStaticMarkup(<QRCodeSVG value={itemQrUrl(itemCode, origin)} size={dimensions.qr} level="H" marginSize={1} />)
@@ -39,7 +40,7 @@ function stickerMarkup(entry: StickerEntry, size: ItemStickerSize, origin: strin
   // replacing it, same as every other generated document.
   const barcode = barcodePngDataUrl(itemCode, { displayValue: false, heightPx: 60 })
   return `<section class="sticker">
-    <div class="brand"><img src="${escapeHtml(logoUrl)}" alt="Twiga Star Cargo" /></div>
+    <div class="brand"><img src="${escapeHtml(logoUrl)}" alt="${escapeHtml(brandName)}" /></div>
     <div class="qr">${qr}</div>
     <div class="details">
       <div class="item-code">${escapeHtml(itemCode)}</div>
@@ -56,15 +57,16 @@ export function buildItemStickerHtml(
   entries: StickerEntry[],
   size: ItemStickerSize,
   origin = window.location.origin,
-  logoUrl = new URL(twigaStarLogo, window.location.href).href,
+  logoUrl = new URL(defaultLogo, window.location.href).href,
   autoPrint = true,
+  brandName = 'TWIGA STAR CARGO',
 ): string {
   const printable = entries.flatMap(entry => Array.from(
     { length: Math.max(1, Math.min(100, Math.floor(entry.copies || 1))) },
-    () => stickerMarkup(entry, size, origin, logoUrl),
+    () => stickerMarkup(entry, size, origin, logoUrl, brandName),
   ))
   const dimensions = SIZE_MM[size]
-  return `<!doctype html><html><head><meta charset="utf-8"><title>TWIGA Item Stickers</title>
+  return `<!doctype html><html><head><meta charset="utf-8"><title>${escapeHtml(brandName)} Item Stickers</title>
     <style>
       @page { size: ${dimensions.width}mm ${dimensions.height}mm; margin: 0; }
       * { box-sizing: border-box; }
@@ -98,7 +100,8 @@ export function printItemStickers(
   const popup = window.open('', '_blank', 'width=900,height=700')
   if (!popup) return false
   popup.document.open()
-  popup.document.write(buildItemStickerHtml(entries, size))
+  const logoUrl = new URL(companyLogoUrl(settings.logoPath), window.location.href).href
+  popup.document.write(buildItemStickerHtml(entries, size, window.location.origin, logoUrl, true, settings.companyName))
   popup.document.close()
   return true
 }

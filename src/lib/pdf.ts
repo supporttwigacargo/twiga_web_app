@@ -4,15 +4,15 @@ import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { QRCodeSVG } from 'qrcode.react'
 import type { Shipment, PaymentRecord, PackingList, PackingBox, PackingAllocation, CompanySettings, Customer, CargoExtraCharge } from '../types'
-import { formatAmount, getPaymentStatus, CARGO_EXTRA_CHARGE_LABELS } from '../types'
-import hopexLogoUrl from '../imports/twiga-star-logo.png'
+import { formatAmount, CARGO_EXTRA_CHARGE_LABELS } from '../types'
+import defaultLogoUrl from '../imports/twiga-logo.png'
 import { allocationContexts, formatPackingQuantity } from './packing'
 import { companyLogoUrl } from './companyBranding'
 import { shipmentFinancialSummary } from './accounting'
 
 // ─── helpers ──────────────────────────────────────────────────────────────────
 
-async function loadLogoBase64(logoUrl = hopexLogoUrl): Promise<string | null> {
+async function loadLogoBase64(logoUrl = defaultLogoUrl): Promise<string | null> {
   try {
     const res = await fetch(logoUrl)
     const blob = await res.blob()
@@ -26,13 +26,23 @@ async function loadLogoBase64(logoUrl = hopexLogoUrl): Promise<string | null> {
   }
 }
 
-// Preserve the original logo proportions in each document layout.
-function addCompanyLogo(doc: jsPDF, logo: string, x: number, y: number, width: number, height: number) {
-  const dimensions = doc.getImageProperties(logo)
-  const scale = Math.min(width / dimensions.width, height / dimensions.height)
-  const renderedWidth = dimensions.width * scale
-  const renderedHeight = dimensions.height * scale
-  doc.addImage(logo, 'PNG', x, y + (height - renderedHeight) / 2, renderedWidth, renderedHeight)
+// Draws a logo inside a box without distorting it (any uploaded logo shape
+// fits): scaled to the largest size that fits, left-aligned and centred
+// vertically, or centred in the box when `center` is true.
+function addLogoFit(doc: jsPDF, logo: string, x: number, y: number, maxW: number, maxH: number, center = false) {
+  let w = maxW
+  let h = maxH
+  try {
+    const { width, height } = doc.getImageProperties(logo)
+    if (width > 0 && height > 0) {
+      const scale = Math.min(maxW / width, maxH / height)
+      w = width * scale
+      h = height * scale
+    }
+  } catch {
+    // keep the box size if the image header cannot be read
+  }
+  doc.addImage(logo, 'PNG', center ? x + (maxW - w) / 2 : x, y + (maxH - h) / 2, w, h)
 }
 
 // Small non-sensitive verification QR: links to the same public tracking page as the
@@ -138,26 +148,74 @@ function formatLongDate(iso: string): string {
 // calls this synchronously from inside forEach loops (once per page break),
 // and threading async/await through those loops isn't worth the risk on a
 // document this central. Pass null to fall back to text-only, as before.
-function navyHeader(doc: jsPDF, settings: CompanySettings, logo: string | null) {
-  const pageWidth = doc.internal.pageSize.width
-  doc.setFillColor(12, 28, 53)
-  doc.rect(0, 0, pageWidth, 22, 'F')
-  const textX = logo ? 40 : 14
-  if (logo) {
-    // Logo is rendered on the dark navy band, so keep it compact and
-    // vertically centered rather than matching the invoice's larger
-    // top-left placement (which sits on a white background).
-    addCompanyLogo(doc, logo, 14, 3, 22, 16)
+type Rgb = [number, number, number]
+
+function hexToRgb(value: string | undefined, fallback: Rgb): Rgb {
+  const match = /^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(value?.trim() ?? '')
+  return match ? [parseInt(match[1], 16), parseInt(match[2], 16), parseInt(match[3], 16)] : fallback
+}
+
+// Document colours come from Company Settings (defaults: TWIGA logo blue,
+// logo red and website navy), never from hardcoded values in each document.
+export function documentColors(settings: Pick<CompanySettings, 'primaryColor' | 'secondaryColor' | 'accentColor'>) {
+  return {
+    primary: hexToRgb(settings.primaryColor, [2, 58, 153]),
+    secondary: hexToRgb(settings.secondaryColor, [217, 7, 20]),
+    navy: hexToRgb(settings.accentColor, [2, 43, 111]),
   }
-  doc.setTextColor(255, 255, 255)
-  doc.setFontSize(13)
+}
+
+/** Verified contact details only: blank settings are simply omitted. */
+export function companyContactLines(settings: CompanySettings): string[] {
+  const registration = [settings.taxId && `TIN: ${settings.taxId}`, settings.registrationNumber && `Reg. No: ${settings.registrationNumber}`].filter(Boolean).join(' | ')
+  return [
+    settings.address,
+    [settings.phone, settings.whatsapp && `WhatsApp: ${settings.whatsapp}`, settings.email].filter(Boolean).join(' | '),
+    [settings.website?.replace(/^https?:\/\//, ''), registration].filter(Boolean).join(' | '),
+  ].filter(Boolean)
+}
+
+// White header band so the full-colour logo stays legible, with the
+// company identity in brand navy and a blue/red rule underneath.
+// `logo` is pre-loaded once (async) by each caller via loadLogoBase64 and
+// passed in here, because buildPackingListPDF calls this synchronously from
+// inside loops (once per page break). Pass null for a text-only header.
+function brandHeader(doc: jsPDF, settings: CompanySettings, logo: string | null) {
+  const pageWidth = doc.internal.pageSize.width
+  const colors = documentColors(settings)
+  doc.setFillColor(255, 255, 255)
+  doc.rect(0, 0, pageWidth, 24, 'F')
+  const textX = logo ? 36 : 14
+  if (logo) addLogoFit(doc, logo, 14, 3, 19, 17.5, true)
+  doc.setTextColor(...colors.navy)
+  doc.setFontSize(12.5)
   doc.setFont('helvetica', 'bold')
-  doc.text(settings.companyName, textX, 10)
+  doc.text(settings.companyName, textX, 9)
   doc.setFontSize(7)
   doc.setFont('helvetica', 'normal')
-  doc.text(settings.businessType, textX, 15)
-  const contactLine = [settings.address, settings.phone, settings.email].filter(Boolean).join(' | ')
-  if (contactLine) doc.text(contactLine, textX, 19)
+  doc.setTextColor(80, 90, 105)
+  const lines = [settings.businessType, ...companyContactLines(settings)].filter(Boolean).slice(0, 3)
+  lines.forEach((line, index) => doc.text(doc.splitTextToSize(line, pageWidth - textX - 14)[0] ?? '', textX, 13.5 + index * 3.6))
+  doc.setFillColor(...colors.primary)
+  doc.rect(0, 23, pageWidth, 1.1, 'F')
+  doc.setFillColor(...colors.secondary)
+  doc.rect(0, 24.1, pageWidth * 0.28, 0.7, 'F')
+  doc.setTextColor(0, 0, 0)
+}
+
+function signatureBlock(doc: jsPDF, y: number, labels: [string, string]) {
+  const pageW = doc.internal.pageSize.getWidth()
+  const width = (pageW - 28 - 20) / 2
+  doc.setDrawColor(150, 150, 150)
+  doc.setLineWidth(0.3)
+  labels.forEach((label, index) => {
+    const x = 14 + index * (width + 20)
+    doc.line(x, y, x + width, y)
+    doc.setFontSize(7.5)
+    doc.setFont('helvetica', 'normal')
+    doc.setTextColor(90, 90, 90)
+    doc.text(label, x, y + 4)
+  })
   doc.setTextColor(0, 0, 0)
 }
 
@@ -185,26 +243,26 @@ export async function generateInvoicePDF(
   // ── Logo (top-left) ──
   const logo = await loadLogoBase64(companyLogoUrl(settings.logoPath))
   if (logo) {
-    addCompanyLogo(doc, logo, 14, 8, 50, 22)
+    addLogoFit(doc, logo, 14, 8, 50, 22)
   } else {
     doc.setFontSize(18)
     doc.setFont('helvetica', 'bold')
-    doc.setTextColor(12, 28, 53)
+    doc.setTextColor(...documentColors(settings).navy)
     doc.text(settings.companyName, 14, 22)
   }
 
-  // ── Company info (top-right) ──
+  // ── Company info (top-right): verified details from Company Settings ──
   const rx = pageW - 14
-  doc.setTextColor(12, 28, 53)
-  doc.setFontSize(14)
+  doc.setTextColor(...documentColors(settings).navy)
+  doc.setFontSize(13)
   doc.setFont('helvetica', 'bold')
   doc.text(settings.companyName, rx, 12, { align: 'right' })
-  doc.setFontSize(8)
+  doc.setFontSize(7.5)
   doc.setFont('helvetica', 'normal')
   doc.setTextColor(60, 60, 60)
-  if (settings.bankName) doc.text(`Bank: ${settings.bankName}`, rx, 18, { align: 'right' })
-  if (settings.bankAccount) doc.text(`Account: ${settings.bankAccount}`, rx, 23, { align: 'right' })
-  if (settings.bankAccountName) doc.text(`Account Name: ${settings.bankAccountName}`, rx, 28, { align: 'right' })
+  companyContactLines(settings).slice(0, 3).forEach((line, index) => {
+    doc.text(doc.splitTextToSize(line, 72)[0] ?? '', rx, 17 + index * 4, { align: 'right' })
+  })
 
   // ── UNPAID / PAID stamp ──
   const isPaid = payStatus === 'Paid'
@@ -221,8 +279,8 @@ export async function generateInvoicePDF(
   doc.setTextColor(0, 0, 0)
 
   // ── Horizontal divider ──
-  doc.setDrawColor(200, 200, 200)
-  doc.setLineWidth(0.4)
+  doc.setDrawColor(...documentColors(settings).primary)
+  doc.setLineWidth(0.6)
   doc.line(14, 36, pageW - 14, 36)
 
   // ── Invoice header band ──
@@ -255,6 +313,7 @@ export async function generateInvoicePDF(
   doc.setTextColor(40, 40, 40)
   const lines = [
     shipment.customerNameSnapshot || customer?.company,
+    customer?.customerCode ? `Customer No: ${customer.customerCode}` : null,
     shipment.customerPhoneSnapshot ? `Phone: ${shipment.customerPhoneSnapshot}` : customer?.phone ? `Phone: ${customer.phone}` : null,
     shipment.customerEmailSnapshot ? `Email: ${shipment.customerEmailSnapshot}` : customer?.email ? `Email: ${customer.email}` : null,
     customer?.address || null,
@@ -275,7 +334,7 @@ export async function generateInvoicePDF(
     head: [['No.', 'Cargo Item', 'Quantity', 'Unit']],
     body: cargoRows,
     styles: { fontSize: 8, cellPadding: 3 },
-    headStyles: { fillColor: [12, 28, 53] },
+    headStyles: { fillColor: documentColors(settings).navy },
     margin: { left: 14, right: 14 },
   })
 
@@ -359,7 +418,43 @@ export async function generateInvoicePDF(
   })
 
   y = (doc as any).lastAutoTable.finalY + 6
-  if (y + 5 > doc.internal.pageSize.getHeight() - 34) { doc.addPage(); y = 20 }
+
+  // ── Payment information (only what an administrator has configured) ──
+  const bankLines = [
+    settings.bankName && `Bank: ${settings.bankName}`,
+    settings.bankAccountName && `Account Name: ${settings.bankAccountName}`,
+    settings.bankAccount && `Account No: ${settings.bankAccount}`,
+    settings.bankSwift && `SWIFT: ${settings.bankSwift}`,
+    settings.iban && `IBAN: ${settings.iban}`,
+  ].filter(Boolean) as string[]
+  const paymentText = [bankLines.join(' | '), settings.paymentInstructions].filter(Boolean)
+  if (paymentText.length) {
+    if (y > doc.internal.pageSize.getHeight() - 75) { doc.addPage(); y = 20 }
+    doc.setFontSize(9)
+    doc.setFont('helvetica', 'bold')
+    doc.setTextColor(...documentColors(settings).navy)
+    doc.text('Payment Information', 14, y); y += 4.5
+    doc.setFont('helvetica', 'normal')
+    doc.setFontSize(8)
+    doc.setTextColor(60, 60, 60)
+    for (const block of paymentText) {
+      const wrapped = doc.splitTextToSize(block, pageW - 28)
+      doc.text(wrapped, 14, y); y += wrapped.length * 3.6 + 1
+    }
+    y += 2
+  }
+  const footerText = [settings.invoiceFooter, settings.termsAndConditions].filter(Boolean).join('\n')
+  if (footerText) {
+    if (y > doc.internal.pageSize.getHeight() - 60) { doc.addPage(); y = 20 }
+    doc.setFontSize(7)
+    doc.setTextColor(110, 110, 110)
+    const wrapped = doc.splitTextToSize(footerText, pageW - 28).slice(0, 8)
+    doc.text(wrapped, 14, y); y += wrapped.length * 3 + 2
+  }
+
+  if (y + 22 > doc.internal.pageSize.getHeight() - 34) { doc.addPage(); y = 20 }
+  signatureBlock(doc, y + 12, ['Authorised Signature & Stamp', 'Customer Signature'])
+  y += 22
 
   // ── Footer ──
   doc.setFontSize(8)
@@ -396,9 +491,17 @@ export async function printShippingLabel(
   const logo = await loadLogoBase64(companyLogoUrl(settings.logoPath))
   doc.setFillColor(248, 249, 250)
   doc.rect(0, 0, 152, 101, 'F')
-  doc.setFillColor(12, 28, 53)
+  const labelColors = documentColors(settings)
+  doc.setFillColor(...labelColors.navy)
   doc.rect(0, 0, 152, 18, 'F')
-  if (logo) addCompanyLogo(doc, logo, 122, 2, 22, 14)
+  doc.setFillColor(...labelColors.secondary)
+  doc.rect(0, 18, 152, 0.8, 'F')
+  if (logo) {
+    // White plate keeps the full-colour logo legible on the navy band.
+    doc.setFillColor(255, 255, 255)
+    doc.roundedRect(124, 1.5, 21, 15, 1.5, 1.5, 'F')
+    addLogoFit(doc, logo, 126, 2.2, 16.3, 13.6, true)
+  }
   doc.setTextColor(255, 255, 255)
   doc.setFontSize(11)
   doc.setFont('helvetica', 'bold')
@@ -426,7 +529,7 @@ export async function printShippingLabel(
     doc.setFont('helvetica', 'normal')
     doc.text('QR CODE', 126, 33)
   }
-  doc.setFillColor(249, 115, 22)
+  doc.setFillColor(...labelColors.primary)
   doc.roundedRect(8, 26, 30, 7, 2, 2, 'F')
   doc.setTextColor(255, 255, 255)
   doc.setFontSize(7)
@@ -441,7 +544,7 @@ export async function printShippingLabel(
   doc.setFont('helvetica', 'bold')
   doc.text('TO:', 8, 52)
   doc.setFont('helvetica', 'normal')
-  doc.text(`${shipment.destinationCity}, Tanzania`, 8, 57)
+  doc.text(`${shipment.destinationCity}, ${shipment.destination || settings.defaultDestinationCountry}`, 8, 57)
   doc.setDrawColor(200, 200, 200)
   doc.line(8, 61, 144, 61)
   const cols = [
@@ -493,20 +596,26 @@ export async function printPaymentReceipt(
   extraCharges: CargoExtraCharge[] = [],
   mode: 'download' | 'view' = 'download'
 ): Promise<string> {
-  const doc = new jsPDF({ unit: 'mm', format: 'a5' })
+  // A4, like invoices and GRNs (the original receipt was A5).
+  const doc = new jsPDF({ unit: 'mm', format: 'a4' })
+  const pageW = doc.internal.pageSize.getWidth()
   const invoiceCurrency = shipment.invoiceCurrency ?? shipment.currency
   const invoiceTotal = shipment.invoiceAmount ?? shipment.totalAmount
   const logo = await loadLogoBase64(companyLogoUrl(settings.logoPath))
-  navyHeader(doc, settings, logo)
+  brandHeader(doc, settings, logo)
   let y = 30
   doc.setFontSize(14)
   doc.setFont('helvetica', 'bold')
-  doc.text('PAYMENT RECEIPT', 14, y); y += 8
+  doc.setTextColor(...documentColors(settings).navy)
+  doc.text('PAYMENT RECEIPT', 14, y)
+  doc.setTextColor(0, 0, 0)
+  y += 8
   const details = [
     ['Receipt Number:', payment.receiptNumber],
     ['Date:', payment.date],
     ['Tracking #:', shipment.trackingNumber],
     ['Customer:', customer?.company || 'N/A'],
+    ...(customer?.customerCode ? [['Customer No:', customer.customerCode]] : []),
     ['Contact:', customer?.name || 'N/A'],
   ]
   details.forEach(([label, val]) => {
@@ -519,13 +628,13 @@ export async function printPaymentReceipt(
   })
   y += 4
   doc.setDrawColor(200, 200, 200)
-  doc.line(14, y, 134, y); y += 6
+  doc.line(14, y, pageW - 14, y); y += 6
   autoTable(doc, {
     startY: y,
     head: [['Description', 'Amount']],
     body: [[`Payment — ${shipment.trackingNumber}`, formatAmount(payment.amount, payment.currency)]],
     styles: { fontSize: 9 },
-    headStyles: { fillColor: [12, 28, 53] },
+    headStyles: { fillColor: documentColors(settings).navy },
     margin: { left: 14, right: 14 },
   })
   y = (doc as any).lastAutoTable.finalY + 8
@@ -555,10 +664,17 @@ export async function printPaymentReceipt(
     doc.setTextColor(0, 0, 0)
     y += 6
   })
-  y += 6
-  doc.setFontSize(7)
-  doc.setTextColor(120, 120, 120)
-  doc.text(settings.termsAndConditions, 14, y, { maxWidth: 120 })
+  y += 4
+  const receiptFooter = [settings.receiptFooter, settings.termsAndConditions].filter(Boolean).join('\n')
+  if (receiptFooter) {
+    doc.setFontSize(7)
+    doc.setTextColor(120, 120, 120)
+    const wrapped = doc.splitTextToSize(receiptFooter, pageW - 28).slice(0, 8)
+    doc.text(wrapped, 14, y)
+    y += wrapped.length * 3 + 2
+    doc.setTextColor(0, 0, 0)
+  }
+  signatureBlock(doc, Math.min(y + 14, doc.internal.pageSize.getHeight() - 45), ['Received By (Cashier)', 'Customer Signature'])
 
   // ── Verification QR (the ONE scannable code on this document — no
   //    barcode; bottom-center, encodes this receipt's tracking-verify URL) ──
@@ -566,7 +682,6 @@ export async function printPaymentReceipt(
     doc,
     trackingVerifyUrl(shipment.trackingNumber, undefined, { receipt: payment.receiptNumber }),
     payment.receiptNumber,
-    { sizeMm: 16, bottomMarginMm: 6 }
   )
 
   if (mode === 'view') return blobUrl(doc)
@@ -586,7 +701,7 @@ export async function buildPackingListPDF(
 ): Promise<jsPDF> {
   const doc = new jsPDF({ unit: 'mm', format: 'a4' })
   const logo = await loadLogoBase64(companyLogoUrl(settings.logoPath))
-  navyHeader(doc, settings, logo)
+  brandHeader(doc, settings, logo)
   let y = 28
   doc.setFontSize(14)
   doc.setFont('helvetica', 'bold')
@@ -616,7 +731,7 @@ export async function buildPackingListPDF(
   const pageHeight = doc.internal.pageSize.getHeight()
   const addPageIfNeeded = (needed: number) => {
     if (y + needed <= pageHeight - 18) return
-    doc.addPage(); navyHeader(doc, settings, logo); y = 28
+    doc.addPage(); brandHeader(doc, settings, logo); y = 28
   }
   const totalsByUnit = new Map<string, number>()
 
@@ -625,7 +740,7 @@ export async function buildPackingListPDF(
       const boxContexts = contexts.filter(context => context.box.id === box.id)
       if (!boxContexts.length) return
       addPageIfNeeded(24)
-      doc.setFillColor(12, 28, 53)
+      doc.setFillColor(...documentColors(settings).navy)
       doc.rect(14, y - 4, 182, 8, 'F')
       doc.setTextColor(255, 255, 255); doc.setFont('helvetica', 'bold'); doc.setFontSize(10)
       doc.text(`BOX ${String(box.boxNumber).padStart(3, '0')}`, 17, y + 1)
@@ -680,7 +795,7 @@ export async function buildPackingListPDF(
         ['Total Item Types', String(totalItemTypes)],
         ['Total Quantities', [...totalsByUnit].map(([unit, quantity]) => `${formatPackingQuantity(quantity)} ${unit}`).join(' | ')],
       ],
-      styles: { fontSize: 9 }, headStyles: { fillColor: [12, 28, 53] },
+      styles: { fontSize: 9 }, headStyles: { fillColor: documentColors(settings).navy },
       columnStyles: { 1: { halign: 'right', fontStyle: 'bold' } }, margin: { left: 14, right: 14 },
     })
     y = (doc as any).lastAutoTable.finalY + 12
@@ -688,10 +803,19 @@ export async function buildPackingListPDF(
     const totals = shipments.reduce((acc, shipment) => ({ kg: acc.kg + shipment.weightKg, cbm: acc.cbm + shipment.volumeCbm, pcs: acc.pcs + shipment.pcs }), { kg: 0, cbm: 0, pcs: 0 })
     const rows = shipments.map(shipment => [shipment.trackingNumber, shipment.description.slice(0, 40), shipment.destinationCity, `${shipment.weightKg} kg`, `${shipment.volumeCbm} cbm`, `${shipment.pcs} pcs`, shipment.status])
     rows.push(['', 'TOTALS', '', `${totals.kg} kg`, `${totals.cbm.toFixed(2)} cbm`, `${totals.pcs} pcs`, ''])
-    autoTable(doc, { startY: y, head: [['Tracking #', 'Description', 'Destination', 'Weight', 'Volume', 'Pieces', 'Status']], body: rows, styles: { fontSize: 8 }, headStyles: { fillColor: [12, 28, 53] }, margin: { left: 14, right: 14 }, didParseCell: data => { if (data.row.index === rows.length - 1) { data.cell.styles.fontStyle = 'bold'; data.cell.styles.fillColor = [240, 240, 240] } } })
+    autoTable(doc, { startY: y, head: [['Tracking #', 'Description', 'Destination', 'Weight', 'Volume', 'Pieces', 'Status']], body: rows, styles: { fontSize: 8 }, headStyles: { fillColor: documentColors(settings).navy }, margin: { left: 14, right: 14 }, didParseCell: data => { if (data.row.index === rows.length - 1) { data.cell.styles.fontStyle = 'bold'; data.cell.styles.fillColor = [240, 240, 240] } } })
     y = (doc as any).lastAutoTable.finalY + 12
   }
 
+  if (settings.packingListFooter) {
+    addPageIfNeeded(12)
+    doc.setFontSize(7)
+    doc.setTextColor(110, 110, 110)
+    const wrapped = doc.splitTextToSize(settings.packingListFooter, 182).slice(0, 4)
+    doc.text(wrapped, 14, y)
+    y += wrapped.length * 3 + 8
+    doc.setTextColor(0, 0, 0)
+  }
   addPageIfNeeded(15)
   const finalY = y
   doc.setFontSize(9)
@@ -742,7 +866,7 @@ export async function printShipmentReceipt(
   const baseInvoiceTotal = shipment.invoiceAmount ?? shipment.totalAmount
   const financial = shipmentFinancialSummary(baseInvoiceTotal, shipment.amountPaid, extraCharges)
   const logo = await loadLogoBase64(companyLogoUrl(settings.logoPath))
-  navyHeader(doc, settings, logo)
+  brandHeader(doc, settings, logo)
   let y = 28
   doc.setFontSize(14)
   doc.setFont('helvetica', 'bold')
@@ -773,7 +897,7 @@ export async function printShipmentReceipt(
     head: [['Weight (KG)', 'Volume (CBM)', 'Pieces', 'Category']],
     body: [[shipment.weightKg, shipment.volumeCbm, shipment.pcs, shipment.cargoCategory]],
     styles: { fontSize: 9 },
-    headStyles: { fillColor: [12, 28, 53] },
+    headStyles: { fillColor: documentColors(settings).navy },
     margin: { left: 14, right: 14 },
   })
   y = (doc as any).lastAutoTable.finalY + 6
@@ -792,7 +916,7 @@ export async function printShipmentReceipt(
       ['Balance Due', formatAmount(Math.max(0, financial.balance), invoiceCurrency)],
     ],
     styles: { fontSize: 9 },
-    headStyles: { fillColor: [12, 28, 53] },
+    headStyles: { fillColor: documentColors(settings).navy },
     margin: { left: 14, right: 14 },
     didParseCell: (data) => { if (data.column.index === 0 && ['TOTAL AMOUNT', 'Balance Due'].includes(String(data.cell.text[0]))) data.cell.styles.fontStyle = 'bold' },
   })

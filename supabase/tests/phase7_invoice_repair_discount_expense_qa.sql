@@ -4,9 +4,9 @@
 -- ---------------------------------------------------------------------------
 -- Fixtures
 -- ---------------------------------------------------------------------------
-insert into auth.users (id, email) values ('11111111-1111-1111-1111-111111111111', 'admin@twiga-star.test');
+insert into auth.users (id, email) values ('11111111-1111-1111-1111-111111111111', 'admin@example.test');
 insert into public.staff_profiles (id, email, name, initials, role, active, username, must_change_password)
-values ('11111111-1111-1111-1111-111111111111', 'admin@twiga-star.test', 'Test Admin', 'TA', 'Admin', true, 'testadmin', false)
+values ('11111111-1111-1111-1111-111111111111', 'admin@example.test', 'Test Admin', 'TA', 'Admin', true, 'testadmin', false)
 on conflict (id) do update set role = 'Admin', active = true, must_change_password = false;
 
 select set_config('request.jwt.claim.sub', '11111111-1111-1111-1111-111111111111', false);
@@ -26,12 +26,12 @@ insert into public.shipments (
   invoice_currency, invoice_amount, invoice_number, invoice_finalized_at,
   created_by, created_at, updated_at
 ) values (
-  'SHIP-1', 'TWIGA-260912-0001', 'RECEIVED', 'Air Cargo', 'General Cargo', 'Air Cargo', 'CUST-1',
+  'SHIP-1', 'TSC-SHP-20260912-0001', 'RECEIVED', 'Air Cargo', 'General Cargo', 'Air Cargo', 'CUST-1',
   'Dubai', 'Tanzania', 'Dar es Salaam', 'Test cargo', 100, 0, 10,
   'USD 5 / kg', 1350000, 0, 0, 1350000, 0, 'TZS',
   'USD', 500, 2700, 3.67,
-  'TZS', 1350000, 'INV-TWIGA-260912-0001', now(),
-  'admin@twiga-star.test', current_date::text, current_date::text
+  'TZS', 1350000, 'TSC-INV-20260912-0001', now(),
+  'admin@example.test', current_date::text, current_date::text
 );
 
 select public.post_invoice_accounting('SHIP-1');

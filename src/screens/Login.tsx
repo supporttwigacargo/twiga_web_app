@@ -2,6 +2,7 @@ import { useState } from 'react'
 import toast from 'react-hot-toast'
 import { useAuthStore } from '../store/useAuthStore'
 import BrandLogo from '../components/BrandLogo'
+import { BRAND } from '../config/brand'
 
 export default function Login() {
   const login = useAuthStore(state => state.login)
@@ -46,32 +47,23 @@ export default function Login() {
 
   return (
     <main className="login-page safe-area-page">
-      <div className="login-atmosphere" aria-hidden="true">
-        <span className="login-glow login-glow-one" />
-        <span className="login-glow login-glow-two" />
-        <span className="login-dot-field" />
-      </div>
-
-      <section className="login-card" aria-label="Twiga Star Cargo staff sign in">
+      <section className="login-card" aria-label={`${BRAND.companyName} staff sign in`}>
         <div className="login-brand-panel">
-          <div className="login-route-art" aria-hidden="true">
-            <svg viewBox="0 0 720 420" fill="none" preserveAspectRatio="none">
-              <path d="M-20 326C116 278 154 104 302 149C420 185 455 298 742 65" />
-              <path d="M-10 363C142 318 222 223 358 242C496 261 556 184 740 108" />
-              <circle cx="302" cy="149" r="5" />
-              <circle cx="554" cy="187" r="5" />
-            </svg>
-          </div>
           <div className="login-brand-content">
             <div className="login-logo-stage">
               <BrandLogo className="login-logo" priority />
             </div>
             <div className="login-brand-copy">
-              <span className="login-eyebrow"><span /> Cargo Management Platform</span>
-              <h1>Welcome to Twiga Star Cargo</h1>
-              <p className="login-desktop-copy">Your trusted workspace for managing shipments, customers and cargo operations with speed, accuracy and confidence.</p>
-              <p className="login-mobile-copy">Manage your cargo operations from anywhere.</p>
-              <p className="login-supporting-copy">Everything your team needs to keep cargo moving — all in one place.</p>
+              <span className="login-eyebrow"><span /> Logistics Management System</span>
+              <h1>Reliable cargo solutions between Dubai and Tanzania</h1>
+              <p className="login-desktop-copy">One workspace for shipments, customers, warehouse, invoicing and finance at {BRAND.companyName}.</p>
+              <p className="login-mobile-copy">Manage cargo operations from anywhere.</p>
+              <ul className="login-service-list" aria-label="Services">
+                <li>Air Freight</li>
+                <li>Sea Freight</li>
+                <li>Cargo Consolidation</li>
+                <li>Warehousing</li>
+              </ul>
             </div>
           </div>
         </div>
@@ -81,7 +73,7 @@ export default function Login() {
             <div className="login-form-heading">
               <span className="login-kicker">Secure staff access</span>
               <h2>Welcome Back</h2>
-              <p>Sign in to continue to your Twiga Star Cargo workspace.</p>
+              <p>Sign in to continue to your {BRAND.shortName} workspace.</p>
             </div>
 
             <form onSubmit={handleSubmit} className="login-form">
@@ -149,10 +141,10 @@ export default function Login() {
                 {!loading && <ArrowRightIcon />}
               </button>
 
-              <p className="login-admin-note"><ShieldIcon /> Staff accounts are created and managed by your TWIGA Admin.</p>
+              <p className="login-admin-note"><ShieldIcon /> Staff accounts are created and managed by your system administrator.</p>
             </form>
           </div>
-          <p className="login-copyright">© 2026 Twiga Star Cargo. Secure internal workspace.</p>
+          <p className="login-copyright">© {new Date().getFullYear()} {BRAND.companyName}. Secure internal workspace.</p>
         </div>
       </section>
     </main>

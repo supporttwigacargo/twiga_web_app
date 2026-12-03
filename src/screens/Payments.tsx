@@ -1,7 +1,7 @@
 import { useState, useMemo } from 'react'
 import { useAppStore } from '../store/useAppStore'
 import { useAuthStore } from '../store/useAuthStore'
-import { formatAmount, getPaymentStatus } from '../types'
+import { formatAmount, paymentMethodOptions } from '../types'
 import type { Currency } from '../types'
 import { PaymentBadge } from '../components/StatusBadge'
 import Modal from '../components/Modal'
@@ -14,7 +14,6 @@ import type { Screen } from '../App'
 
 interface Props { onNavigate: (s: Screen, id?: string) => void }
 
-const METHODS = ['Bank Transfer', 'Cash', 'M-Pesa', 'Tigopesa', 'Airtel Money', 'Cheque', 'Online Transfer']
 
 export default function Payments({ onNavigate }: Props) {
   const { payments, shipments, customers, settings, addPayment, deletePayment, getPaymentsForShipment, getExtraChargesForShipment } = useAppStore()
@@ -152,7 +151,7 @@ export default function Payments({ onNavigate }: Props) {
         </div>
         <select value={methodFilter} onChange={e => setMethodFilter(e.target.value)} className="form-input sm:w-auto">
           <option value="">All Methods</option>
-          {METHODS.map(m => <option key={m} value={m}>{m}</option>)}
+          {paymentMethodOptions(settings).map(m => <option key={m} value={m}>{m}</option>)}
         </select>
       </div>
 
@@ -252,7 +251,7 @@ export default function Payments({ onNavigate }: Props) {
           <div>
             <label className="block text-xs font-medium text-slate-500 mb-1">Method</label>
             <select value={form.method} onChange={e => setForm(f => ({ ...f, method: e.target.value }))} className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none">
-              {METHODS.map(m => <option key={m} value={m}>{m}</option>)}
+              {paymentMethodOptions(settings).map(m => <option key={m} value={m}>{m}</option>)}
             </select>
           </div>
           <div>

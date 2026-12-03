@@ -21,7 +21,7 @@ const TYPE_LABELS: Record<Exclude<DocType, 'all'>, string> = {
 }
 
 const TYPE_COLORS: Record<Exclude<DocType, 'all'>, string> = {
-  invoice: 'bg-blue-100 text-blue-700',
+  invoice: 'bg-navy-100 text-navy-700',
   receipt: 'bg-emerald-100 text-emerald-700',
   'packing-list': 'bg-violet-100 text-violet-700',
   label: 'bg-amber-100 text-amber-700',
@@ -62,7 +62,7 @@ export default function DocumentsDrawer({ open, onClose }: Props) {
       result.push({
         id: `inv-${s.id}`,
         type: 'invoice',
-        number: `INV-${s.trackingNumber}`,
+        number: s.invoiceNumber || s.trackingNumber,
         label: `Invoice — ${s.trackingNumber}`,
         customer: c?.company || 'Unknown',
         date: s.createdAt,
@@ -100,7 +100,7 @@ export default function DocumentsDrawer({ open, onClose }: Props) {
         customer: `${pl.shipmentIds.length} shipments`,
         date: pl.createdAt,
         statusBadge: pl.status,
-        statusColor: pl.status === 'Dispatched' ? 'bg-emerald-100 text-emerald-700' : pl.status === 'Closed' ? 'bg-blue-100 text-blue-700' : 'bg-amber-100 text-amber-700',
+        statusColor: pl.status === 'Dispatched' ? 'bg-emerald-100 text-emerald-700' : pl.status === 'Closed' ? 'bg-navy-100 text-navy-700' : 'bg-amber-100 text-amber-700',
         packingListId: pl.id,
       })
     })
@@ -212,7 +212,7 @@ export default function DocumentsDrawer({ open, onClose }: Props) {
       {/* Drawer */}
       <div className={`fixed right-0 top-0 z-40 flex h-[100dvh] w-full max-w-[420px] flex-col bg-white pb-[env(safe-area-inset-bottom)] shadow-2xl transition-transform duration-300 ease-out ${open ? 'translate-x-0' : 'translate-x-full'}`}>
         {/* Header */}
-        <div className="flex items-center justify-between px-5 py-4 border-b border-slate-100 flex-shrink-0" style={{ backgroundColor: 'rgb(12,28,53)' }}>
+        <div className="flex items-center justify-between px-5 py-4 border-b border-slate-100 flex-shrink-0" style={{ backgroundColor: 'var(--tsc-navy)' }}>
           <div className="flex items-center gap-2.5">
             <FolderIcon />
             <div>
@@ -238,7 +238,7 @@ export default function DocumentsDrawer({ open, onClose }: Props) {
           {TABS.map(t => (
             <button key={t.key} onClick={() => setTab(t.key)}
               className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition-all ${tab === t.key ? 'text-white' : 'text-slate-500 hover:bg-slate-100 hover:text-slate-700'}`}
-              style={tab === t.key ? { backgroundColor: 'rgb(12,28,53)' } : undefined}>
+              style={tab === t.key ? { backgroundColor: 'var(--tsc-navy)' } : undefined}>
               {t.icon}
               {t.label}
               <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-semibold ${tab === t.key ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-500'}`}>{counts[t.key]}</span>
@@ -316,7 +316,7 @@ export default function DocumentsDrawer({ open, onClose }: Props) {
 
 function DocTypeIcon({ type }: { type: Exclude<DocType, 'all'> }) {
   const base = 'size-8 rounded-lg flex items-center justify-center flex-shrink-0'
-  if (type === 'invoice') return <div className={`${base} bg-blue-50`}><InvoiceIcon className="size-4 text-blue-600" /></div>
+  if (type === 'invoice') return <div className={`${base} bg-navy-50`}><InvoiceIcon className="size-4 text-navy-600" /></div>
   if (type === 'receipt') return <div className={`${base} bg-emerald-50`}><ReceiptIcon className="size-4 text-emerald-600" /></div>
   if (type === 'packing-list') return <div className={`${base} bg-violet-50`}><ListIcon className="size-4 text-violet-600" /></div>
   return <div className={`${base} bg-amber-50`}><TagIcon className="size-4 text-amber-600" /></div>

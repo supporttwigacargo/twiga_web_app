@@ -12,7 +12,7 @@ interface Props {
 export default function ConfirmDialog({ open, title, message, confirmLabel = 'Delete', danger = true, busy = false, onConfirm, onCancel }: Props) {
   if (!open) return null
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-[#071b35]/55 p-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] backdrop-blur-[6px] sm:items-center sm:p-4">
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-navy-950/55 p-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] backdrop-blur-[6px] sm:items-center sm:p-4">
       <div className="modal-surface w-full max-w-sm p-5 sm:p-6" role="alertdialog" aria-modal="true" aria-label={title}>
         <div className={`size-10 rounded-full flex items-center justify-center mb-4 ${danger ? 'bg-red-50' : 'bg-amber-50'}`}>
           <svg className={`size-5 ${danger ? 'text-red-500' : 'text-amber-500'}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">

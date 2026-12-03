@@ -29,7 +29,7 @@ export default function TypedConfirmDialog({ open, title, message, confirmText, 
   const matches = value.trim() === confirmText.trim() && confirmText.trim().length > 0
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-[#071b35]/55 p-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] backdrop-blur-[6px] sm:items-center sm:p-4">
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-navy-950/55 p-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] backdrop-blur-[6px] sm:items-center sm:p-4">
       <div className="modal-surface w-full max-w-sm p-5 sm:p-6" role="alertdialog" aria-modal="true" aria-label={title}>
         <div className="mb-4 flex size-10 items-center justify-center rounded-full bg-red-50">
           <svg className="size-5 text-red-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">

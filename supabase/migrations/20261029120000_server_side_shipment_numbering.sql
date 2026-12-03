@@ -4,7 +4,7 @@
 -- Why: CreateShipment.tsx built the invoice number in the browser as
 -- 'INV-' || <tracking preview>, but the preview ignored the company tracking
 -- prefix while the saved tracking number used it. With an empty prefix every
--- shipment of a day got invoice INV-TWIGA-YYMMDD-0001, so the second shipment
+-- shipment of a day got invoice INV-TSC-YYMMDD-0001, so the second shipment
 -- of the day hit shipments_invoice_number_idx. Both numbers were also derived
 -- from the browser's cached list (MAX + 1), which is unsafe across devices.
 --
@@ -14,10 +14,10 @@
 --     INSERT .. ON CONFLICT DO UPDATE, which row-locks the counter until the
 --     transaction commits, so concurrent creations can never get the same
 --     number.
---   * allocate_shipment_numbers(): TWIGA-YYMMDD-NNNN tracking number and
+--   * allocate_shipment_numbers(): TSC-YYMMDD-NNNN tracking number and
 --     INV-<tracking> invoice number (the established formats). It skips any
 --     candidate already used as a tracking OR invoice number, so legacy rows
---     such as tracking '-261029-0001' / invoice 'INV-TWIGA-261029-0001'
+--     such as tracking '-261029-0001' / invoice 'INV-TSC-261029-0001'
 --     cannot collide.
 --   * shipment_create_requests: request-ID ledger so a retry or double click
 --     returns the shipment already created instead of creating another.
@@ -87,7 +87,7 @@ begin
   into v_prefix
   from public.company_settings as settings
   where settings.id = 'default';
-  v_prefix := upper(coalesce(v_prefix, 'TWIGA'));
+  v_prefix := upper(coalesce(v_prefix, 'TSC'));
   v_stem := v_prefix || '-' || v_day || '-';
 
   -- Seed a new day's counter from numbers already stored (tracking or invoice)

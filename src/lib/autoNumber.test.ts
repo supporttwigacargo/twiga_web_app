@@ -1,17 +1,18 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { nextTrackingNumber, nextPackingListNumber } from './autoNumber.ts'
+import { normalizeDocumentPrefix, previewDatedNumber, previewRunningNumber } from './autoNumber.ts'
 
-test('tracking numbers advance beyond the highest reference for today', () => {
-  const first=nextTrackingNumber([])
-  const stem=first.slice(0,-4)
-  assert.equal(nextTrackingNumber([`${stem}0007`,`${stem}0002`]),`${stem}0008`)
-  assert.match(first,/^TWIGA-\d{6}-0001$/)
+test('dated document numbers follow PREFIX-YYYYMMDD-0001', () => {
+  assert.equal(previewDatedNumber('TSC-SHP', new Date(2026, 11, 1)), 'TSC-SHP-20261201-0001')
+  assert.equal(previewDatedNumber('TSC-INV', new Date(2026, 0, 9), 42), 'TSC-INV-20260109-0042')
 })
-test('configured prefixes stay separate and packing counters advance',()=>{
-  const first=nextTrackingNumber([],'TEST')
-  assert.match(first,/^TEST-\d{6}-0001$/)
-  assert.equal(nextTrackingNumber([first],'TEST'),first.slice(0,-4)+'0002')
-  const packing=nextPackingListNumber([],'PL-TEST')
-  assert.equal(nextPackingListNumber([packing],'PL-TEST'),packing.slice(0,-3)+'002')
+
+test('customer numbers are undated running numbers', () => {
+  assert.equal(previewRunningNumber('TSC-CUS'), 'TSC-CUS-0001')
+  assert.equal(previewRunningNumber('TSC-CUS', 12345), 'TSC-CUS-12345')
+})
+
+test('prefixes are normalised the same way as on the server', () => {
+  assert.equal(normalizeDocumentPrefix(' tsc-rcp '), 'TSC-RCP')
+  assert.equal(normalizeDocumentPrefix('tsc--pl/'), 'TSC-PL')
 })

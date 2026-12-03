@@ -1,4 +1,4 @@
--- TWIGA shipment lifecycle, immutable status history, hold flags, and delivery confirmation.
+-- TWIGA STAR CARGO shipment lifecycle, immutable status history, hold flags, and delivery confirmation.
 -- Additive and data-preserving. This file must be tested before any Production application.
 
 set lock_timeout = '5s';

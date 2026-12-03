@@ -1,0 +1,100 @@
+# Builds the Windows app and opens a pull request that publishes it under
+# https://twiga-star-cargo.vercel.app/downloads/. (The Android and iPhone
+# projects stay in android/ and ios/ but are not built while mobile apps are
+# "coming soon"; see docs/NATIVE_APPS.md.)
+#
+# Run it from GitHub: Actions -> "Build installable apps" -> Run workflow,
+# and enter the new version (for example 1.0.2). Merging the pull request
+# publishes the files; installed apps then show a "Download update" banner.
+name: Build installable apps
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "App version (major.minor.patch), e.g. 1.0.2"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node scripts/native/set-version.mjs "${{ inputs.version }}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: version-files
+          path: |
+            native/version.json
+            desktop/src-tauri/tauri.conf.json
+            desktop/src-tauri/Cargo.toml
+
+  windows:
+    needs: version
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: version-files
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.34.3
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - uses: dtolnay/rust-toolchain@stable
+      - run: pnpm install --frozen-lockfile
+      - name: Build Windows installer
+        working-directory: desktop/src-tauri
+        run: pnpm exec tauri build --bundles nsis
+      - name: Collect installer
+        shell: bash
+        run: cp desktop/src-tauri/target/release/bundle/nsis/*-setup.exe windows-setup.exe
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-installer
+          path: windows-setup.exe
+
+  publish:
+    needs: windows
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: version-files
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows-installer
+          path: build-output
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node scripts/native/publish-downloads.mjs --windows build-output/windows-setup.exe
+      - name: Push release branch
+        run: |
+          branch="apps/v${{ inputs.version }}"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -b "$branch"
+          git add native/version.json desktop/src-tauri/tauri.conf.json desktop/src-tauri/Cargo.toml public/downloads
+          git commit -m "Publish installable apps v${{ inputs.version }}"
+          git push origin "$branch"
+      - name: Open pull request
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh pr create --base "${{ github.ref_name }}" --head "apps/v${{ inputs.version }}" \
+            --title "Publish installable apps v${{ inputs.version }}" \
+            --body "Windows installer v${{ inputs.version }}, built by the \"Build installable apps\" workflow. Merging publishes them at /downloads/ and installed apps offer the update."

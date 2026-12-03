@@ -26,7 +26,7 @@ test('shipment creation errors are safe, actionable and never expose constraint 
   const duplicate = shipmentCreateErrorMessage({ code: '23505', message: 'duplicate key value violates unique constraint "shipments_invoice_number_idx"' })
   assert.match(duplicate, /number conflict/i)
   assert.doesNotMatch(duplicate, /constraint|shipments_invoice/i)
-  assert.match(shipmentCreateErrorMessage({ message: 'This request was already used to create shipment TWIGA-261029-0002.' }), /already created/i)
+  assert.match(shipmentCreateErrorMessage({ message: 'This request was already used to create shipment TSC-SHP-20261029-0002.' }), /already created/i)
   assert.match(shipmentCreateErrorMessage(new TypeError('Failed to fetch')), /will not create a duplicate/i)
   assert.match(shipmentCreateErrorMessage({ message: 'something unexpected' }), /Nothing was saved/i)
 })

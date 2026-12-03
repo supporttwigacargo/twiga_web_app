@@ -4,7 +4,7 @@ import { validateAgentRequest } from '../functions/_shared/agent-contract.ts'
 const id='00000000-0000-4000-8000-000000000001'
 function proposal(action:string,payload:Record<string,unknown>){return {action:'finance.propose',idempotencyKey:id,input:{action,payload}}}
 test('customer care tracks exact references, without arbitrary filters',()=>{
-  assert.equal(validateAgentRequest({action:'shipment.track',input:{number:'twiga-star-261015-0001'}}),null)
+  assert.equal(validateAgentRequest({action:'shipment.track',input:{number:'tsc-shp-20261015-0001'}}),null)
   assert.ok(validateAgentRequest({action:'shipment.track',input:{number:'TEST-1',table:'staff_profiles'}}))
   assert.ok(validateAgentRequest({action:'staff.delete'}))
   assert.ok(validateAgentRequest({action:'sql',input:{query:'select 1'}}))

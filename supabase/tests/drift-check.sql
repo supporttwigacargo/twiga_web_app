@@ -1,5 +1,5 @@
 -- ===========================================================================
--- Twiga Star Cargo — migration drift check (READ ONLY)
+-- TWIGA STAR CARGO — migration drift check (READ ONLY)
 -- ===========================================================================
 -- Returns one row per migration in supabase/migrations, saying whether this
 -- database actually has it. Each check probes for an object that only exists

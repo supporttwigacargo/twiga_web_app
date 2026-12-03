@@ -1,4 +1,4 @@
--- TWIGA shared backend — full schema for the Cargo App + public tracking.
+-- TWIGA STAR CARGO backend — full schema for the Cargo App + public tracking.
 -- Run this in the Supabase SQL editor (or `supabase db push`) on a fresh
 -- project. Safe to re-run: uses IF NOT EXISTS / CREATE OR REPLACE / DROP-then-
 -- CREATE for policies throughout.

@@ -9,6 +9,7 @@ import PageHeader from '../components/PageHeader'
 import Avatar from '../components/Avatar'
 import type { Screen } from '../App'
 import type { User, UserRole } from '../types'
+import { useAppStore } from '../store/useAppStore'
 
 interface Props { onNavigate: (screen: Screen) => void }
 type StaffModal = 'add' | 'edit' | 'reset' | null
@@ -26,6 +27,7 @@ const EMPTY_FORM = {
 }
 
 export default function StaffRoles(_props: Props) {
+  const settings = useAppStore(state => state.settings)
   const { users, addUser, updateUser, resetPassword, setUserStatus, currentUser, loadUsers, uploadAvatar, removeAvatar } = useAuthStore()
   const [modal, setModal] = useState<StaffModal>(null)
   const [editingId, setEditingId] = useState<string | null>(null)
@@ -211,7 +213,7 @@ export default function StaffRoles(_props: Props) {
 
   async function copyCredentials() {
     if (!credentials) return
-    const text = `Twiga Star Cargo staff account\nName: ${credentials.name}\nEmail: ${credentials.login}\nUsername: ${credentials.username}\nTemporary password: ${credentials.password}`
+    const text = `${settings.companyName} staff account\nName: ${credentials.name}\nEmail: ${credentials.login}\nUsername: ${credentials.username}\nTemporary password: ${credentials.password}`
     try {
       await navigator.clipboard.writeText(text)
       toast.success('Login details copied. The password will not be shown again after closing.')
@@ -315,7 +317,7 @@ function StaffCard({ user, isCurrent, onEdit, onReset, onStatus }: StaffActionsP
 interface StaffActionsProps { user: User; isCurrent: boolean; onEdit: (user: User) => void; onReset: (user: User) => void; onStatus: (user: User) => void }
 
 function ActionButton({ children, onClick, disabled }: { children: React.ReactNode; onClick: () => void; disabled?: boolean }) { return <button onClick={onClick} disabled={disabled} className="min-h-11 rounded-lg border border-slate-200 px-3 text-xs font-semibold text-slate-700 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40">{children}</button> }
-function RoleBadge({ role }: { role: UserRole }) { return <span className={`inline-flex rounded-full px-2 py-1 text-[11px] font-bold ${role === 'Admin' ? 'bg-violet-100 text-violet-700' : role === 'Manager' ? 'bg-blue-100 text-blue-700' : 'bg-slate-100 text-slate-700'}`}>{role}</span> }
+function RoleBadge({ role }: { role: UserRole }) { return <span className={`inline-flex rounded-full px-2 py-1 text-[11px] font-bold ${role === 'Admin' ? 'bg-violet-100 text-violet-700' : role === 'Manager' ? 'bg-navy-100 text-navy-700' : 'bg-slate-100 text-slate-700'}`}>{role}</span> }
 function StatusBadge({ active }: { active: boolean }) { return <span className={`inline-flex rounded-full px-2 py-1 text-[11px] font-bold ${active ? 'bg-emerald-100 text-emerald-700' : 'bg-red-100 text-red-700'}`}>{active ? 'ACTIVE' : 'DISABLED'}</span> }
 function formatDate(value?: string, includeTime = false) { if (!value) return 'Never'; const date = new Date(value); return Number.isNaN(date.getTime()) ? '—' : date.toLocaleString([], includeTime ? { dateStyle: 'medium', timeStyle: 'short' } : { dateStyle: 'medium' }) }
 function inputClass(error?: string) { return `form-input min-h-11 ${error ? 'border-red-300 focus:border-red-400 focus:ring-red-100' : ''}` }

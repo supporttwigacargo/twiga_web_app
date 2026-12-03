@@ -1,17 +1,22 @@
 [build]
-  # Netlify auto-detects pnpm-lock.yaml and runs the install itself;
-  # this only needs to run the build script.
+  # Netlify detects pnpm-lock.yaml and installs dependencies itself.
   command = "pnpm build"
   publish = "dist"
 
-# Single-page app: serve index.html for any path so client-side navigation
-# (and any router added later) doesn't 404 on refresh/deep links.
+# Single-page app: serve index.html for any path so deep links don't 404.
 [[redirects]]
   from = "/*"
   to = "/index.html"
   status = 200
 
-# Environment variables (set in Netlify site settings, not here), once the
-# app is migrated off localStorage onto Supabase — see README.md:
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Frame-Options = "DENY"
+    X-Content-Type-Options = "nosniff"
+    Referrer-Policy = "strict-origin-when-cross-origin"
+    Permissions-Policy = "camera=(self), microphone=(), geolocation=()"
+
+# Environment variables are set in Netlify site settings, not here:
 #   VITE_SUPABASE_URL
 #   VITE_SUPABASE_PUBLISHABLE_KEY

@@ -1,7 +1,10 @@
 import { createClient } from "npm:@supabase/supabase-js@2.112.2";
 
+// Set ALLOWED_ORIGIN (e.g. https://app.example.com) as an Edge Function secret
+// to restrict browser calls to the deployed app. "*" is only the fallback.
 export const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Origin": Deno.env.get("ALLOWED_ORIGIN") || "*",
+  "Vary": "Origin",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };

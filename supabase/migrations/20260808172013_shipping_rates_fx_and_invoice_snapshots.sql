@@ -1,4 +1,4 @@
--- TWIGA pricing, multi-item cargo and immutable invoice snapshots.
+-- TWIGA STAR CARGO pricing, multi-item cargo and immutable invoice snapshots.
 -- Additive migration: existing shipments, payments and customer data remain intact.
 
 create table if not exists public.shipping_rates (

@@ -59,11 +59,11 @@ export default function ItemDetails({ itemCode, onNavigate }: Props) {
   return (
     <div className="app-page">
       <div className="mx-auto max-w-3xl">
-        <div className="mb-4 flex items-center gap-3"><button onClick={() => onNavigate('scan-item')} className="secondary-button">Back</button><div><h1 className="text-xl font-bold text-slate-800">Item Details</h1><p className="text-xs text-slate-500">Twiga Star Cargo item identity</p></div></div>
+        <div className="mb-4 flex items-center gap-3"><button onClick={() => onNavigate('scan-item')} className="secondary-button">Back</button><div><h1 className="text-xl font-bold text-slate-800">Item Details</h1><p className="text-xs text-slate-500">{settings.shortName || settings.companyName} item identity</p></div></div>
         <div className="section-surface grid gap-5 p-4 sm:p-5 md:grid-cols-[230px_1fr]">
           <div className="flex flex-col items-center justify-center rounded-xl border border-slate-200 bg-white p-4"><QRCodeSVG value={itemQrUrl(item.itemCode || itemCode)} size={190} level="H" marginSize={2} /><div className="mt-3 font-mono text-sm font-bold">{item.itemCode}</div></div>
           <div>
-            <div className="text-xs font-bold tracking-[0.2em] text-orange-600">TWIGA STAR CARGO</div>
+            <div className="text-xs font-bold tracking-[0.2em] text-navy-700">{settings.companyName}</div>
             <h2 className="mt-1 break-words text-xl font-bold text-slate-900 sm:text-2xl">{item.description}</h2>
             <div className="mt-4 grid grid-cols-2 gap-3 text-sm">
               <Detail label="Customer" value={displayCustomer} /><Detail label="Tracking Number" value={shipment.trackingNumber} />

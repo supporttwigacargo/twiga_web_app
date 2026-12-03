@@ -1,4 +1,4 @@
-import { BRAND } from '../config/brand.ts'
+import { BRAND, DEFAULT_DOCUMENT_PREFIXES } from '../config/brand.ts'
 
 export type ShipmentStatus =
   | 'RECEIVED'
@@ -48,6 +48,8 @@ export interface User {
 
 export interface Customer {
   id: string
+  /** Server-assigned customer number, e.g. TSC-CUS-0001. */
+  customerCode?: string
   name: string
   company: string
   phone: string
@@ -443,6 +445,13 @@ export interface OtherIncome {
   createdBy: string
 }
 
+export interface CompanyBranch {
+  name: string
+  address: string
+  phone: string
+  email: string
+}
+
 export interface CompanySettings {
   companyName: string
   shortName: string
@@ -480,10 +489,28 @@ export interface CompanySettings {
   poweredByText: string
   trackingPrefix: string
   packingListPrefix: string
+  invoicePrefix: string
+  receiptPrefix: string
+  grnPrefix: string
+  customerPrefix: string
+  /** IANA zone used for the YYYYMMDD part of document numbers. */
+  documentNumberTimezone: string
+  paymentMethods: string[]
+  branches: CompanyBranch[]
+  notifyCustomerOnStatusChange: boolean
+  notifyCustomerOnPayment: boolean
   primaryColor: string
   secondaryColor: string
   accentColor: string
   termsAndConditions: string
+}
+
+export const DEFAULT_PAYMENT_METHODS = ['Bank Transfer', 'Cash', 'M-Pesa', 'Tigopesa', 'Airtel Money', 'Cheque', 'Online Transfer'] as const
+
+/** Payment methods configured in Company Settings, with the defaults as fallback. */
+export function paymentMethodOptions(settings: Pick<CompanySettings, 'paymentMethods'>): string[] {
+  const configured = (settings.paymentMethods ?? []).map(method => method.trim()).filter(Boolean)
+  return configured.length ? configured : [...DEFAULT_PAYMENT_METHODS]
 }
 
 export const DEFAULT_SETTINGS: CompanySettings = {
@@ -501,16 +528,16 @@ export const DEFAULT_SETTINGS: CompanySettings = {
     'Mbeya','Morogoro','Tanga','Kigoma','Tabora','Mtwara',
     'Iringa','Moshi','Songea','Other',
   ],
-  address: 'Avon Building, Sabkha Road, Deira, Dubai, UAE',
-  phone: '+971 54 285 9771',
-  whatsapp: '+971 54 285 9771',
-  email: 'info@twigastarcargo.com',
-  website: 'https://twigastarcargo.com',
-  dubaiAddress: 'Avon Building, Sabkha Road, Deira, Dubai, UAE',
-  dubaiPhone: '+971 54 285 9771',
+  address: '',
+  phone: '',
+  whatsapp: '',
+  email: '',
+  website: '',
+  dubaiAddress: '',
+  dubaiPhone: '',
   dubaiEmail: '',
-  tanzaniaAddress: 'Mwinyijuma RD House No 15, Mwananyamala, Kinondoni, Dar es Salaam',
-  tanzaniaPhone: '+255 764 262 132',
+  tanzaniaAddress: '',
+  tanzaniaPhone: '',
   tanzaniaEmail: '',
   taxId: '',
   registrationNumber: '',
@@ -525,11 +552,20 @@ export const DEFAULT_SETTINGS: CompanySettings = {
   quoteFooter: '',
   packingListFooter: '',
   poweredByText: '',
-  trackingPrefix: BRAND.code,
-  packingListPrefix: `PL-${BRAND.code}`,
-  primaryColor: '#050909',
-  secondaryColor: '#BF4133',
-  accentColor: '#4B2928',
+  trackingPrefix: DEFAULT_DOCUMENT_PREFIXES.shipment,
+  packingListPrefix: DEFAULT_DOCUMENT_PREFIXES.packingList,
+  invoicePrefix: DEFAULT_DOCUMENT_PREFIXES.invoice,
+  receiptPrefix: DEFAULT_DOCUMENT_PREFIXES.receipt,
+  grnPrefix: DEFAULT_DOCUMENT_PREFIXES.grn,
+  customerPrefix: DEFAULT_DOCUMENT_PREFIXES.customer,
+  documentNumberTimezone: 'Asia/Dubai',
+  primaryColor: BRAND.colors.primary,
+  secondaryColor: BRAND.colors.secondary,
+  accentColor: BRAND.colors.navy,
+  paymentMethods: [...DEFAULT_PAYMENT_METHODS],
+  branches: [],
+  notifyCustomerOnStatusChange: false,
+  notifyCustomerOnPayment: false,
   termsAndConditions: '',
 }
 

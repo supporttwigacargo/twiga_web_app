@@ -1,5 +1,5 @@
 -- ===========================================================================
--- Twiga Star Cargo — ledger cross-check (READ ONLY)
+-- TWIGA STAR CARGO — ledger cross-check (READ ONLY)
 -- ===========================================================================
 -- Run this after 20260912085000_migration_ledger.sql has been applied. It
 -- compares what the ledger records against the migrations this repository

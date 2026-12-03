@@ -5,6 +5,7 @@ import { useAuthStore } from './store/useAuthStore'
 import { useAppStore } from './store/useAppStore'
 import { useRatesStore } from './store/useRatesStore'
 import { useAccountingStore } from './store/useAccountingStore'
+import { useShipmentDraftStore } from './store/useShipmentDraftStore'
 import Login from './screens/Login'
 import RequiredPasswordChange from './screens/RequiredPasswordChange'
 import { useLocalStorage } from './lib/useLocalStorage'
@@ -12,6 +13,7 @@ import DocumentsDrawer from './components/DocumentsDrawer'
 import Avatar from './components/Avatar'
 import MyProfileModal from './components/MyProfileModal'
 import { BRAND } from './config/brand.ts'
+import { applyBrandTheme } from './lib/theme'
 import { hasPermission, type PermissionCode } from './lib/permissions'
 import type { ShipmentStatus } from './types'
 
@@ -113,6 +115,7 @@ export default function App() {
   const loadAccounting = useAccountingStore(s => s.loadAccounting)
   const [screen, setScreen] = useLocalStorage<Screen>(`${BRAND.storagePrefix}-screen`, 'dashboard')
   const [activeShipmentId, setActiveShipmentId] = useLocalStorage<string | undefined>(`${BRAND.storagePrefix}-ship-id`, undefined)
+  const [activeDraftId, setActiveDraftId] = useLocalStorage<string | undefined>(`${BRAND.storagePrefix}-draft-id`, undefined)
   const [activeItemCode, setActiveItemCode] = useLocalStorage<string | undefined>(`${BRAND.storagePrefix}-item-code`, undefined)
   const [sidebarCollapsed, setSidebarCollapsed] = useLocalStorage<boolean>(`${BRAND.storagePrefix}-sidebar`, false)
   const [docsOpen, setDocsOpen] = useState(false)
@@ -123,6 +126,12 @@ export default function App() {
 
   // Restore any existing Supabase session on first load.
   useEffect(() => { init() }, [])
+
+  const brandSettings = useAppStore(s => s.settings)
+  useEffect(() => {
+    applyBrandTheme(brandSettings)
+    document.title = `${brandSettings.companyName || BRAND.companyName} | Management System`
+  }, [brandSettings])
 
   useEffect(() => {
     const itemCode = new URLSearchParams(window.location.search).get('item')
@@ -139,8 +148,24 @@ export default function App() {
       loadAll()
       loadRates().catch(error => console.error('[App] load rates failed:', error))
       loadAccounting().catch(error => console.error('[App] load accounting failed:', error))
+      if (currentUser?.id) useShipmentDraftStore.getState().load(currentUser.id).catch(error => console.error('[App] load drafts failed:', error))
     }
-  }, [isAuthenticated, currentUser?.mustChangePassword])
+  }, [isAuthenticated, currentUser?.mustChangePassword, currentUser?.id])
+
+  // Reopening the app on Create Shipment from before drafts existed: give the
+  // form a draft id so its progress is saved too.
+  useEffect(() => {
+    if (screen === 'create-shipment' && !activeDraftId) setActiveDraftId(crypto.randomUUID())
+  }, [screen, activeDraftId])
+
+  // Upload any unsaved shipment draft before signing out, so it can be
+  // resumed after the next sign-in (on this or another device).
+  async function handleLogout() {
+    const drafts = useShipmentDraftStore.getState()
+    await Promise.race([drafts.sync().catch(() => {}), new Promise(resolve => setTimeout(resolve, 4000))])
+    drafts.reset()
+    await logout()
+  }
 
   function navigate(s: Screen, id?: string) {
     if (s !== 'public-tracking' && new URLSearchParams(window.location.search).has('tracking')) {
@@ -150,6 +175,8 @@ export default function App() {
     setMobileNavOpen(false)
     if (s === 'shipment-detail' && id) setActiveShipmentId(id)
     if (s === 'item-detail' && id) setActiveItemCode(id)
+    // Resume the given draft, or start a new one.
+    if (s === 'create-shipment') setActiveDraftId(id ?? crypto.randomUUID())
   }
 
   function goToShipments(opts?: { query?: string; status?: ShipmentStatus | '' }) {
@@ -185,7 +212,7 @@ export default function App() {
     currentUser?.permissionsMode,
     currentUser?.permissions,
   )
-  const initials = currentUser ? currentUser.name.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase() : 'TC'
+  const initials = currentUser ? currentUser.name.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase() : 'KM'
   const pageMeta = SCREEN_TITLES[screen] || SCREEN_TITLES.dashboard!
 
   return (
@@ -199,17 +226,17 @@ export default function App() {
         {/* Logo */}
         <div className="sidebar-brand-row">
           <div className="flex w-full items-center gap-3 lg:hidden">
-            <BrandLogo className="sidebar-logo h-12 flex-1" priority />
+            <SidebarBrand />
             <button onClick={() => setMobileNavOpen(false)} aria-label="Close navigation" className="flex size-11 shrink-0 items-center justify-center rounded-xl text-navy-200 transition-colors hover:bg-white/10 hover:text-white"><CloseIcon /></button>
           </div>
           <div className={`hidden w-full items-center lg:flex ${sidebarCollapsed ? 'justify-center' : 'gap-3'}`}>
             {sidebarCollapsed ? (
               <button onClick={() => setSidebarCollapsed(false)} aria-label="Expand navigation" title="Expand navigation" className="sidebar-logo-button">
-                <BrandLogo className="sidebar-logo h-11" priority />
+                <BrandLogo variant="mark" className="sidebar-logo h-11" priority />
               </button>
             ) : (
               <>
-                <BrandLogo className="sidebar-logo h-12 min-w-0 flex-1" priority />
+                <SidebarBrand />
                 <button onClick={() => setSidebarCollapsed(true)} aria-label="Collapse navigation" title="Collapse navigation" className="flex size-10 shrink-0 items-center justify-center rounded-xl text-navy-300 transition-colors hover:bg-white/10 hover:text-white"><ChevronLeftIcon /></button>
               </>
             )}
@@ -227,7 +254,7 @@ export default function App() {
                 key={item.id}
                 onClick={() => item.id === 'shipments' ? goToShipments() : navigate(item.screen)}
                 title={sidebarCollapsed ? item.label : undefined}
-                className={`sidebar-nav-item group flex min-h-11 w-full items-center gap-3 rounded-xl px-3 py-2 text-sm transition-all ${isActive ? 'is-active text-white' : 'text-blue-100/70 hover:text-white'}`}
+                className={`sidebar-nav-item group flex min-h-11 w-full items-center gap-3 rounded-xl px-3 py-2 text-sm transition-all ${isActive ? 'is-active text-white' : 'text-navy-100/80 hover:text-white'}`}
               >
                 <span className={`flex-shrink-0 ${isActive ? 'text-cargo-400' : 'text-navy-400 group-hover:text-navy-200'}`}><Icon /></span>
                 <span className={`truncate font-medium ${sidebarCollapsed ? 'lg:hidden' : ''}`}>{item.label}</span>
@@ -247,7 +274,7 @@ export default function App() {
                 <div className="text-white text-xs font-medium truncate">{currentUser?.name}</div>
                 <div className="text-navy-400 text-[10px]">{currentUser?.role}</div>
               </div>
-              <button onClick={logout} title="Sign out" className="flex size-11 flex-shrink-0 items-center justify-center rounded-lg text-navy-300 transition-colors hover:bg-white/10 hover:text-white"><LogoutIcon /></button>
+              <button onClick={handleLogout} title="Sign out" className="flex size-11 flex-shrink-0 items-center justify-center rounded-lg text-navy-300 transition-colors hover:bg-white/10 hover:text-white"><LogoutIcon /></button>
             </div>
         </div>
       </aside>
@@ -256,7 +283,7 @@ export default function App() {
       <div className="app-main flex min-w-0 flex-1 flex-col overflow-hidden">
         <header className="mobile-topbar safe-area-top flex min-h-16 flex-shrink-0 items-center gap-3 px-3 lg:hidden">
           <button onClick={() => setMobileNavOpen(true)} aria-label="Open navigation" className="flex size-11 items-center justify-center rounded-xl border border-slate-200 text-navy-900 hover:bg-slate-50"><MenuIcon /></button>
-          <div className="min-w-0 flex-1"><div className="text-[10px] font-bold uppercase tracking-[0.14em] text-[#0a84d3]">{pageMeta.eyebrow}</div><div className="truncate text-sm font-bold text-[#142033]">{pageMeta.title}</div></div>
+          <div className="min-w-0 flex-1"><div className="text-[10px] font-bold uppercase tracking-[0.14em] text-navy-600">{pageMeta.eyebrow}</div><div className="truncate text-sm font-bold text-ink">{pageMeta.title}</div></div>
           <button onClick={() => setDocsOpen(true)} aria-label="Open documents" className="flex size-11 items-center justify-center rounded-xl border border-slate-200 text-navy-900"><FolderOpenIcon /></button>
           <button onClick={() => setProfileOpen(true)} aria-label="My Profile" title="My Profile" className="rounded-full">
             <Avatar path={currentUser?.avatarPath} initials={initials} sizeClass="size-9" />
@@ -265,8 +292,8 @@ export default function App() {
         {/* Top header */}
         <header className="desktop-topbar hidden min-h-[72px] flex-shrink-0 items-center gap-5 px-6 lg:flex">
           <div className="min-w-44">
-            <div className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#0a84d3]">{pageMeta.eyebrow}</div>
-            <div className="mt-0.5 text-lg font-bold text-[#142033]">{pageMeta.title}</div>
+            <div className="text-[10px] font-bold uppercase tracking-[0.16em] text-navy-600">{pageMeta.eyebrow}</div>
+            <div className="mt-0.5 text-lg font-bold text-ink">{pageMeta.title}</div>
           </div>
           <div className="flex-1">
             <form className="relative max-w-sm" onSubmit={event => { event.preventDefault(); goToShipments({ query: topbarSearch }) }}>
@@ -276,7 +303,7 @@ export default function App() {
               <input value={topbarSearch} onChange={event => setTopbarSearch(event.target.value)} placeholder="Search tracking # or customer…" aria-label="Search tracking number or customer" className="topbar-search w-full rounded-xl py-2 pl-9 pr-3 text-sm placeholder:text-slate-400" />
             </form>
           </div>
-          <button onClick={() => setDocsOpen(true)} className="flex items-center gap-1.5 text-xs font-medium border border-slate-200 rounded-lg px-3 py-1.5 hover:bg-slate-50 transition-colors" style={{ color: 'rgb(12,28,53)' }}>
+          <button onClick={() => setDocsOpen(true)} className="flex items-center gap-1.5 text-xs font-medium text-ink border border-slate-200 rounded-lg px-3 py-1.5 hover:bg-slate-50 transition-colors">
             <FolderOpenIcon /> Documents
           </button>
           <button onClick={() => navigate('public-tracking')} className="flex items-center gap-1.5 text-xs text-slate-500 hover:text-slate-800 border border-slate-200 rounded-lg px-3 py-1.5 hover:bg-slate-50 transition-colors">
@@ -291,7 +318,7 @@ export default function App() {
             <button onClick={() => setProfileOpen(true)} aria-label="My Profile" title="My Profile" className="rounded-full">
               <Avatar path={currentUser?.avatarPath} initials={initials} sizeClass="size-9" />
             </button>
-            <button onClick={logout} title="Sign out" className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-400 hover:text-slate-600 transition-colors"><LogoutIcon /></button>
+            <button onClick={handleLogout} title="Sign out" className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-400 hover:text-slate-600 transition-colors"><LogoutIcon /></button>
           </div>
         </header>
 
@@ -300,7 +327,7 @@ export default function App() {
           <Suspense fallback={<PageLoader />}>
           {!currentScreenAllowed ? <RouteAccessDenied onDashboard={() => navigate('dashboard')} /> : <>{screen === 'dashboard' && <Dashboard onNavigate={navigate} onViewShipmentsByStatus={status => goToShipments({ status })} />}
           {screen === 'shipments' && <Shipments key={shipmentsSeed.nonce} onNavigate={navigate} initialQuery={shipmentsSeed.query} initialStatus={shipmentsSeed.status} />}
-          {screen === 'create-shipment' && <CreateShipment onNavigate={navigate} />}
+          {screen === 'create-shipment' && activeDraftId && <CreateShipment key={activeDraftId} draftId={activeDraftId} onNavigate={navigate} />}
           {screen === 'shipment-detail' && <ShipmentDetail shipmentId={activeShipmentId || ''} onNavigate={navigate} />}
           {screen === 'packing-list' && <PackingList onNavigate={navigate} />}
           {screen === 'scan-item' && <ScanItem onNavigate={navigate} />}
@@ -323,14 +350,19 @@ export default function App() {
   )
 }
 
-function ReportsPlaceholder() {
+
+function SidebarBrand() {
+  const shortName = useAppStore(s => s.settings.shortName)
+  const companyName = useAppStore(s => s.settings.companyName)
+  const words = (shortName || companyName || BRAND.companyName).trim()
+  const secondLine = companyName && shortName && companyName.toUpperCase().startsWith(shortName.toUpperCase()) ? companyName.slice(shortName.length).trim() : ''
   return (
-    <div className="flex flex-col items-center justify-center h-full text-center p-8 bg-slate-50">
-      <div className="size-16 bg-slate-100 rounded-2xl flex items-center justify-center mb-4">
-        <ChartIcon className="size-7 text-slate-300" />
+    <div className="flex min-w-0 flex-1 items-center gap-2.5">
+      <BrandLogo variant="mark" className="sidebar-logo h-11 w-11 shrink-0" priority />
+      <div className="min-w-0 leading-tight">
+        <div className="truncate text-[15px] font-extrabold tracking-wide text-white">{words}</div>
+        {secondLine && <div className="truncate text-[10px] font-bold tracking-[0.22em] text-cargo-300">{secondLine}</div>}
       </div>
-      <div className="text-slate-700 font-semibold">Financial Reports</div>
-      <div className="text-slate-400 text-sm mt-1">Coming soon — revenue analytics and export tools.</div>
     </div>
   )
 }
@@ -349,7 +381,7 @@ function AppLoading({ label, dark = false }: { label: string; dark?: boolean }) 
 
 // Icons
 function GridIcon() {
-  return <svg className="size-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1" strokeWidth="2" /><rect x="14" y="3" width="7" height="7" rx="1" strokeWidth="2" fill="rgb(12,15,56)" /><rect x="3" y="14" width="7" height="7" rx="1" strokeWidth="2" /><rect x="14" y="14" width="7" height="7" rx="1" strokeWidth="2" /></svg>
+  return <svg className="size-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1" strokeWidth="2" /><rect x="14" y="3" width="7" height="7" rx="1" strokeWidth="2" fill="currentColor" /><rect x="3" y="14" width="7" height="7" rx="1" strokeWidth="2" /><rect x="14" y="14" width="7" height="7" rx="1" strokeWidth="2" /></svg>
 }
 function BoxIcon() {
   return <svg className="size-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" /></svg>

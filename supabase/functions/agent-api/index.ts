@@ -42,7 +42,7 @@ export async function handleAgentRequest(request: Request): Promise<Response> {
         const lines=pdf.splitTextToSize(String(value??''),174)
         for(const item of lines){if(y>278){pdf.addPage();y=18}pdf.setFont('helvetica',bold?'bold':'normal');pdf.setFontSize(11);pdf.text(item,18,y);y+=7}
       }
-      line(v.company?.name||'Twiga Star Cargo',true);line(v.company?.address);line(v.company?.phone);line(v.company?.email)
+      line(v.company?.name||'TWIGA STAR CARGO',true);line(v.company?.address);line(v.company?.phone);line(v.company?.email)
       y+=6;line(`Invoice ${v.invoiceNumber||v.number}`,true);line(`Shipment: ${v.number}`);line(`Finalized: ${v.finalizedAt}`)
       line(`Customer: ${v.customer?.name??''}`);line(v.customer?.company);line(v.customer?.address)
       y+=5;line(`Gross: ${v.currency} ${v.grossAmount}`);line(`Discount: ${v.currency} ${v.discount}`);line(`Net invoice: ${v.currency} ${v.amount}`,true)

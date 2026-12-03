@@ -1,97 +1,74 @@
-# Shared Supabase setup
+# Supabase backend — TWIGA STAR CARGO
 
-One Supabase project backs both repos: the Cargo App (`twiga-star-cargo-webapp`) reads and writes everything through Supabase Auth + the tables below; the public website (`twiga-star-website`) only ever calls the read-only `track_shipment()` function.
+One dedicated Supabase project backs this app. The optional public website may
+call only the read-only `track_shipment(text)` function with the publishable
+key; every table is protected by Row Level Security and requires an active
+staff session.
 
-## 0. The rule about Production
+## Rule about production
 
-**Never run a migration on Production from a branch whose pull request is still open.**
-Merge to `main` first, then apply. Applying early is how the database ended up
-ahead of `main` in September 2026: the `20260911*` release was live in
-Production while PR #5 was still a draft, and nothing recorded that it had been
-applied, so neither the database nor the repository could tell you.
+Never apply a migration to production before it is merged and tested on a
+staging project. Every migration ends by inserting its own row into
+`supabase_migrations.schema_migrations`; `tests/drift-check.sql` (read-only)
+shows which migrations a database actually has, and
+`tests/drift-check-ledger.sql` compares that with the ledger.
 
-Two things now keep that visible:
+## Apply the schema to a NEW project
 
-- `migrations/20260912085000_migration_ledger.sql` creates
-  `supabase_migrations.schema_migrations` — one row per applied migration,
-  backfilled by probing for objects each migration creates rather than by
-  assumption. **Every new migration must end by inserting its own row**, exactly
-  as `20260912090000` does:
-
-  ```sql
-  insert into supabase_migrations.schema_migrations (version, name)
-  values ('<filename timestamp>', '<rest of the filename>')
-  on conflict (version) do nothing;
-  ```
-
-- `tests/drift-check.sql` is read-only and returns, for every migration in this
-  folder, whether the database actually has it. Run it before and after any
-  release: every row up to the last APPLIED should be APPLIED, with no MISSING
-  in between. `tests/drift-check-ledger.sql` then compares that against the
-  ledger — every row should say `ok`.
-
-## 1. Apply the schema
-
-In the Supabase dashboard → SQL Editor, apply migrations in filename order:
-
-1. `migrations/0001_shipments_and_auth.sql`
-2. `migrations/20260808172013_shipping_rates_fx_and_invoice_snapshots.sql`
-3. `migrations/20260808173840_harden_shipment_item_policy.sql`
-4. `migrations/20260809145324_item_qr_packing_allocations.sql`
-
-For an existing database that already has all migrations through `20260819130000_partial_packing_dispatch.sql`, apply the payment/status/extra-charge release in this exact order:
-
-1. `migrations/20260911090000_cargo_extra_charges.sql`
-2. `migrations/20260911091000_atomic_payment_recording.sql`
-3. `migrations/20260911092000_status_transition_confirmation.sql`
-
-Then run the rollback-only `tests/phase6_payment_status_extra_charges_qa.sql` and follow `STATUS_PAYMENT_CHARGES_ROLLOUT.md` for concurrency and authenticated UI verification. Apply the migrations before deploying the matching app build.
-
-For the invoice-repair / discount / expense-idempotency release, apply in this
-exact order, then deploy the matching app build:
-
-1. `migrations/20260912085000_migration_ledger.sql`
-2. `migrations/20260912090000_invoice_repair_discount_and_expense_idempotency.sql`
-
-Run `tests/drift-check.sql` before and after. The second migration also
-backfills `shipments.amount_paid` from POSTED payments — `20260911091000`
-installed the recalculation trigger but deliberately left historical rows
-alone, so shipments paid before it still rendered as Unpaid.
-`tests/phase7_invoice_repair_discount_expense_qa.sql` is the rollback-only QA
-body for this release: it must be run on a scratch database, not Production,
-because it creates fixtures.
-
-The item-QR migration adds stable item identities, authenticated Packing List boxes, and transaction-safe allocation RPCs. Do not apply it to Production until the matching Cargo App build is approved for deployment. Its rollback-only QA body is `tests/item_qr_packing_rollback_qa.sql`.
-
-This creates: `customers`, `shipments`, `packing_lists`, `payment_records`, `expenses`, `company_settings`, `staff_profiles`, Row Level Security policies (authenticated staff only on every table), and the `track_shipment(text)` function granted to `anon`.
-
-## 2. Environment variables
-
-**Cargo App** (`Start Building App v2/.env.local`, copy from `.env.example`):
-```
-VITE_SUPABASE_URL=https://pacxxkmttvvestwjskjq.supabase.co
-VITE_SUPABASE_PUBLISHABLE_KEY=<publishable key>
+```bash
+supabase link --project-ref <twiga-project-ref>
+supabase db push
 ```
 
-**Website** (`website/.env.local`, copy from `.env.example`):
+or run every file in `migrations/` in filename order in the SQL editor.
+`0001_shipments_and_auth.sql` creates the base tables; later files add item
+QR codes, packing boxes, storage, accounting, status lifecycle, payments,
+extra charges, corrections, agent approvals and server-side numbering.
+`20261201090000_tsc_document_numbering_and_settings.sql` adds the TWIGA
+document counters (`TSC-SHP/INV/RCP/PL/GRN/CUS`), the full company-settings
+columns, the default settings row (no contact details), admin-only settings
+writes and the settings audit table.
+
+Storage: `staff-profile-images` (private, 2 MB, JPG/PNG/WEBP) is created by
+migration in this project only. The company logo is stored in
+`company_settings.logo_path` as a validated data URL (≤ 300 KB), so no public
+bucket is needed.
+
+## Edge Functions
+
+| Function | Purpose | Secrets |
+|----------|---------|---------|
+| `staff-login` | Email or username login, password-reset request | `APP_URL` (reset redirect) |
+| `staff-admin` | Admin: create staff, reset passwords, enable/disable | service role (automatic) |
+| `complete-password-change` | Forced first-login password change | — |
+| `agent-api` | n8n agent integration with human approval | — |
+
+All functions honour `ALLOWED_ORIGIN` for CORS.
+
+```bash
+supabase functions deploy staff-login staff-admin complete-password-change agent-api
+supabase secrets set APP_URL=https://app.<domain> ALLOWED_ORIGIN=https://app.<domain>
 ```
-NEXT_PUBLIC_SUPABASE_URL=https://pacxxkmttvvestwjskjq.supabase.co
-NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=<publishable key>
+
+## Tests (no hosted database needed)
+
+```bash
+pnpm test:db             # applies every migration to in-memory PostgreSQL (PGlite), then:
+                         #  - documentNumbering.test.mjs (numbering, settings, access rules)
+                         #  - shipmentInvoiceCorrections.test.mjs
 ```
 
-Same publishable key in both — it's safe to reuse since RLS + the RPC boundary is what actually restricts access, not key secrecy. Never put the `service_role` key in either project.
+The `tests/*_qa.sql` files are rollback-only QA scripts for a scratch database
+(never production): they create synthetic fixtures inside a transaction and
+roll back.
 
-## 3. Create staff logins
+## First administrator
 
-The apps can't provision Supabase Auth accounts themselves (that needs the `service_role` key). In the dashboard → Authentication → Users → Add user, create at minimum:
+Create a user in Authentication → Users, then:
 
-- `admin@twiga-starcargo.com` (any password you choose) — then, once you log into the Cargo App as them, open Staff Roles and set their role to **Admin** (everyone defaults to Operations Staff on first sign-in).
-- Any other staff accounts the same way.
+```sql
+update public.staff_profiles set role = 'Admin', must_change_password = false
+where email = '<owner email>';
+```
 
-The Login screen's demo-credential buttons only work once these accounts exist with matching passwords.
-
-## 4. Verify
-
-- Log into the Cargo App, create a test shipment, confirm it appears in Supabase → Table Editor → `shipments`.
-- On the website's tracking page, look up that shipment's tracking number — it should return live data through `track_shipment()`.
-- Confirm an anon/unauthenticated request can't read the tables directly (e.g. `curl` the REST endpoint with the publishable key against `/rest/v1/shipments` — should get an empty/forbidden result, not data).
+New users default to `Operations Staff`. Roles: Admin, Manager, Operations Staff.

@@ -1,4 +1,4 @@
-// Twiga Star Cargo — app-shell service worker.
+// TWIGA STAR CARGO — app-shell service worker.
 //
 // Scope: caches the static app shell (HTML entry point, built JS/CSS bundles,
 // icons, manifest) so the installed PWA still opens when offline or on a poor
@@ -8,7 +8,7 @@
 // invoices, payments, and every other piece of business data always come
 // straight from the network. This app is explicitly NOT offline-first for
 // data — only the shell is cached.
-const SHELL_CACHE = 'twiga-star-shell-v1'
+const SHELL_CACHE = 'tsc-shell-v1'
 
 self.addEventListener('install', () => {
   self.skipWaiting()
@@ -26,6 +26,8 @@ function isAppShellRequest(request) {
   if (request.method !== 'GET') return false
   const url = new URL(request.url)
   if (url.origin !== self.location.origin) return false
+  // Update checks and app installers must always come from the network.
+  if (url.pathname === '/version.json' || url.pathname.startsWith('/downloads/')) return false
   if (request.mode === 'navigate') return true
   return /\.(js|css|png|jpg|jpeg|svg|webp|woff2?|ico|json|webmanifest)$/.test(url.pathname)
 }
