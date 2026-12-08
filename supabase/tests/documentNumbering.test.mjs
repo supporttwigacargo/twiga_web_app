@@ -48,10 +48,11 @@ try {
   assert.equal(settings.receipt_prefix, 'TSC-RCP')
   assert.equal(settings.packing_list_prefix, 'TSC-PL')
   assert.equal(settings.customer_prefix, 'TSC-CUS')
-  // Contact details come from the official website (migration 20261203090000).
-  assert.equal(settings.phone, '+971 54 285 9771')
+  // Contact details come from the official website (migrations 20261203090000 and 20261208090000).
+  assert.equal(settings.phone, '+971 50 992 1034')
+  assert.equal(settings.whatsapp, '+971 56 848 2789')
   assert.equal(settings.email, 'info@twigastarcargo.com')
-  assert.equal(settings.tanzania_phone, '+255 764 262 132')
+  assert.equal(settings.tanzania_phone, '+255 623 020 266')
   pass('default company settings row exists with TSC prefixes and the website contact details')
 
   await as(admin)

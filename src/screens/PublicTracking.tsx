@@ -25,7 +25,7 @@ export default function PublicTracking({ shipmentId, onNavigate }: Props) {
   const shipments = useAppStore(state => state.shipments)
   const settings = useAppStore(state => state.settings)
   const phoneDigits = settings.phone.replace(/[^+\d]/g, '')
-  const whatsappDigits = phoneDigits.replace(/^\+/, '')
+  const whatsappDigits = (settings.whatsapp || settings.phone).replace(/\D/g, '')
   const linkedTracking = shipmentId ? shipments.find(shipment => shipment.id === shipmentId)?.trackingNumber : undefined
   const urlParams = new URLSearchParams(window.location.search)
   const urlTracking = urlParams.get('tracking') ?? ''
