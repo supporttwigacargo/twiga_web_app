@@ -6,26 +6,47 @@ import { Menu, Phone, X } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { AnimatePresence, motion } from "framer-motion";
 import { LinkButton } from "@/components/ui/button";
 import { copy } from "@/lib/i18n";
 
 export function Header() {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
   const labels = copy.en;
 
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 8);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+
   return (
-    <header className="sticky top-0 z-50 border-b border-[#d4c3b3]/60 bg-[#fcfcfc]/95 backdrop-blur dark:border-slate-800 dark:bg-slate-950/92">
+    <header
+      className={cn(
+        "sticky top-0 z-50 border-b bg-white/90 backdrop-blur transition-shadow duration-300 dark:border-slate-800 dark:bg-slate-950/92",
+        scrolled ? "border-brand-taupe shadow-[0_10px_30px_-18px_rgba(34,58,114,0.45)]" : "border-brand-taupe/60",
+      )}
+    >
       <div className="container-px hidden h-10 items-center justify-between bg-brand-primary text-xs font-semibold text-white md:flex">
         <span>Head Office: Dubai, UAE | Branch: Dar es Salaam, Tanzania</span>
-        <a className="inline-flex items-center gap-2" href="tel:+971509921034">
+        <a className="inline-flex items-center gap-2 transition-colors hover:text-[#FFB3B6]" href="tel:+971509921034">
           <Phone size={14} /> +971 50 992 1034
         </a>
       </div>
       <div className="container-px flex h-20 items-center justify-between gap-5">
-        <Link href="/" className="flex items-center gap-3">
-          <Image src="/twiga-star-cargo-logo-transparent.png" alt="Twiga Star Cargo logo" width={132} height={114} className="h-14 w-auto" priority />
+        <Link href="/" className="group flex items-center gap-3">
+          <Image
+            src="/twiga-star-cargo-logo-transparent.png"
+            alt="Twiga Star Cargo logo"
+            width={132}
+            height={114}
+            className="h-14 w-auto transition-transform duration-300 ease-out group-hover:scale-[1.04]"
+            priority
+          />
           <span className="hidden text-base font-black leading-tight text-brand-primary sm:block">
             Twiga Star
             <br />
@@ -34,18 +55,29 @@ export function Header() {
         </Link>
 
         <nav className="hidden items-center gap-1 lg:flex">
-          {navItems.map((item) => (
-            <Link
-              key={item.href}
-              href={item.href}
-              className={cn(
-                "rounded-full px-3 py-2 text-sm font-bold text-[#6e696a] transition hover:bg-brand-taupe/30 hover:text-brand-primary dark:text-slate-200",
-                pathname === item.href && "bg-brand-secondary text-white hover:bg-brand-secondary hover:text-white",
-              )}
-            >
-              {labels.nav[navItems.indexOf(item)]}
-            </Link>
-          ))}
+          {navItems.map((item) => {
+            const active = pathname === item.href;
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                aria-current={active ? "page" : undefined}
+                className={cn(
+                  "relative rounded-full px-3 py-2 text-sm font-bold transition-colors duration-200",
+                  active ? "text-white" : "nav-underline text-[#5A6478] hover:text-brand-primary dark:text-slate-200",
+                )}
+              >
+                {active ? (
+                  <motion.span
+                    layoutId="nav-active"
+                    className="absolute inset-0 rounded-full bg-brand-primary"
+                    transition={{ type: "spring", stiffness: 420, damping: 34 }}
+                  />
+                ) : null}
+                <span className="relative">{labels.nav[navItems.indexOf(item)]}</span>
+              </Link>
+            );
+          })}
         </nav>
 
         <div className="hidden items-center gap-2 lg:flex">
@@ -56,22 +88,46 @@ export function Header() {
           type="button"
           className="grid h-11 w-11 place-items-center rounded-lg border border-slate-200 lg:hidden dark:border-slate-700"
           onClick={() => setOpen(!open)}
-          aria-label="Toggle menu"
+          aria-label={open ? "Close menu" : "Open menu"}
+          aria-expanded={open}
         >
           {open ? <X /> : <Menu />}
         </button>
       </div>
-      {open ? (
-        <div className="container-px border-t border-slate-200 bg-white py-4 lg:hidden dark:border-slate-800 dark:bg-slate-950">
-          <nav className="grid gap-2">
-            {navItems.map((item) => (
-              <Link key={item.href} href={item.href} onClick={() => setOpen(false)} className="rounded-lg px-3 py-3 font-bold">
-                {labels.nav[navItems.indexOf(item)]}
-              </Link>
-            ))}
-          </nav>
-        </div>
-      ) : null}
+      <AnimatePresence initial={false}>
+        {open ? (
+          <motion.div
+            key="mobile-menu"
+            initial={{ height: 0, opacity: 0 }}
+            animate={{ height: "auto", opacity: 1 }}
+            exit={{ height: 0, opacity: 0 }}
+            transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
+            className="overflow-hidden border-t border-slate-200 bg-white lg:hidden dark:border-slate-800 dark:bg-slate-950"
+          >
+            <nav className="container-px grid gap-1 py-4">
+              {navItems.map((item, index) => (
+                <motion.div
+                  key={item.href}
+                  initial={{ opacity: 0, x: -10 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  transition={{ delay: 0.04 * index, duration: 0.25 }}
+                >
+                  <Link
+                    href={item.href}
+                    onClick={() => setOpen(false)}
+                    className={cn(
+                      "block rounded-lg px-3 py-3 font-bold transition-colors",
+                      pathname === item.href ? "bg-brand-primary text-white" : "text-brand-accent hover:bg-brand-taupe/40",
+                    )}
+                  >
+                    {labels.nav[navItems.indexOf(item)]}
+                  </Link>
+                </motion.div>
+              ))}
+            </nav>
+          </motion.div>
+        ) : null}
+      </AnimatePresence>
     </header>
   );
 }

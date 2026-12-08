@@ -15,7 +15,7 @@ export default function PricingPage() {
       <SectionHeader title="Cargo Pricing & Quotes" text="Official cargo rates will be published here once confirmed. For now, please request a tailored quotation." />
       <Card className="mx-auto mt-12 max-w-4xl p-8 text-center">
         <h2 className="text-3xl font-black text-brand-primary">Official rates coming soon</h2>
-        <p className="mx-auto mt-4 max-w-2xl leading-7 text-[#6e696a]">
+        <p className="mx-auto mt-4 max-w-2xl leading-7 text-[#5A6478]">
           Air cargo, sea cargo, door-to-door delivery, and procurement rates will be added after Twiga Star Cargo confirms the real pricing table.
         </p>
       </Card>

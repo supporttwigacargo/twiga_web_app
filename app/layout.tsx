@@ -4,6 +4,7 @@ import "./globals.css";
 import { Footer } from "@/components/layout/footer";
 import { Header } from "@/components/layout/header";
 import { FloatingWhatsApp } from "@/components/layout/floating-whatsapp";
+import { MotionProvider } from "@/components/layout/motion-provider";
 
 const inter = Inter({ subsets: ["latin"] });
 
@@ -35,14 +36,18 @@ export const metadata: Metadata = {
   },
 };
 
+export const viewport = { themeColor: "#223A72" };
+
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="en">
       <body className={inter.className}>
-        <Header />
-        {children}
-        <Footer />
-        <FloatingWhatsApp />
+        <MotionProvider>
+          <Header />
+          {children}
+          <Footer />
+          <FloatingWhatsApp />
+        </MotionProvider>
       </body>
     </html>
   );

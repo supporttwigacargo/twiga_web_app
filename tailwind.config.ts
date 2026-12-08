@@ -7,16 +7,19 @@ const config: Config = {
     extend: {
       colors: {
         brand: {
-          primary: "#050909",
-          secondary: "#BF4133",
-          accent: "#4B2928",
-          background: "#FCFCFC",
-          taupe: "#D4C3B3",
-          sand: "#AE8D72",
+          // Taken from the Twiga Star Cargo logo: navy #223A72 and red #E81C24.
+          primary: "#223A72",
+          secondary: "#E81C24",
+          accent: "#152750",
+          background: "#F7F9FC",
+          taupe: "#DCE4F3",
+          sand: "#8EA2CC",
+          muted: "#5A6478",
         },
       },
       boxShadow: {
-        premium: "0 24px 70px rgba(75, 41, 40, 0.16)",
+        premium: "0 24px 70px rgba(34, 58, 114, 0.18)",
+        lift: "0 18px 40px -12px rgba(34, 58, 114, 0.28)",
       },
     },
   },

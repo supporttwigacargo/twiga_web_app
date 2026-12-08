@@ -3,8 +3,8 @@
 @tailwind utilities;
 
 :root {
-  --background: #fcfcfc;
-  --foreground: #050909;
+  --background: #F7F9FC;
+  --foreground: #152750;
 }
 
 .dark {
@@ -27,8 +27,8 @@ body {
 }
 
 ::selection {
-  color: #fcfcfc;
-  background: #bf4133;
+  color: #F7F9FC;
+  background: #E81C24;
 }
 
 .container-px {
@@ -40,6 +40,76 @@ body {
   filter: grayscale(0.15) contrast(1.05);
 }
 
+
+/* ---------- Motion layer ---------- */
+
+:focus-visible {
+  outline: 2px solid #e81c24;
+  outline-offset: 3px;
+}
+
+/* Route band: the plane flies Dubai -> Dar es Salaam along the arc. */
+.route-plane {
+  offset-path: path("M 60 190 C 220 20, 520 20, 680 170");
+  offset-rotate: auto;
+  animation: route-fly 4s cubic-bezier(0.45, 0, 0.25, 1) infinite;
+}
+
+.route-dash {
+  stroke-dasharray: 6 10;
+  animation: route-dash 1.2s linear infinite;
+}
+
+.route-pulse {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: route-pulse 2.4s ease-out infinite;
+}
+
+@keyframes route-fly {
+  0% { offset-distance: 0%; opacity: 0; }
+  8% { opacity: 1; }
+  88% { opacity: 1; }
+  100% { offset-distance: 100%; opacity: 0; }
+}
+
+@keyframes route-dash {
+  to { stroke-dashoffset: -16; }
+}
+
+@keyframes route-pulse {
+  0% { transform: scale(1); opacity: 0.55; }
+  100% { transform: scale(3); opacity: 0; }
+}
+
+.route-paused .route-plane,
+.route-paused .route-dash,
+.route-paused .route-pulse {
+  animation-play-state: paused;
+}
+
+/* Photo zoom inside its frame on hover */
+.zoom-frame { overflow: hidden; }
+.zoom-frame img { transition: transform 0.7s cubic-bezier(0.22, 1, 0.36, 1); }
+.zoom-frame:hover img { transform: scale(1.03); }
+
+/* Nav link underline that draws in */
+.nav-underline { position: relative; }
+.nav-underline::after {
+  content: "";
+  position: absolute;
+  left: 0.75rem;
+  right: 0.75rem;
+  bottom: 0.3rem;
+  height: 2px;
+  border-radius: 2px;
+  background: #e81c24;
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.nav-underline:hover::after { transform: scaleX(1); }
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -49,4 +119,11 @@ body {
     scroll-behavior: auto !important;
     transition-duration: 0.01ms !important;
   }
+
+  .route-plane { animation: none !important; offset-distance: 70%; opacity: 1; }
+}
+
+@keyframes float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-8px); }
 }
