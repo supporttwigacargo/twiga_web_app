@@ -160,7 +160,7 @@ export function HomeContent() {
                 Built around transparency, speed, and trade confidence.
               </h2>
               <div className="mt-6 grid gap-4">
-                {["Dubai and Dar es Salaam operations", "Air, sea, road, and door-to-door options", "Procurement and supplier support", "Shipment tracking and portal-ready workflows"].map((item) => (
+                {["Dubai and Dar es Salaam operations", "Air, sea, road, and door-to-door options", "Procurement and supplier support", "Online shipment tracking"].map((item) => (
                   <p className="flex gap-3 text-lg font-bold text-brand-primary dark:text-slate-200" key={item}>
                     <CheckCircle2 className="mt-1 shrink-0 text-brand-secondary" /> {item}
                   </p>

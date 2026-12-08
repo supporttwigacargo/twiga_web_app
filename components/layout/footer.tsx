@@ -51,9 +51,6 @@ export function Footer() {
                 {item.label}
               </Link>
             ))}
-            <Link className="text-sm font-bold text-brand-taupe hover:text-brand-secondary" href="/portal">
-              Twiga Portal
-            </Link>
           </div>
         </div>
         <div>

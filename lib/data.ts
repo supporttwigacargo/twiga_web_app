@@ -21,7 +21,7 @@ export const navItems = [
   { href: "/tracking", label: "Tracking" },
   { href: "/pricing", label: "Pricing" },
   { href: "/contact", label: "Contact" },
-  { href: "/portal", label: "Portal" },
+  { href: "/shop", label: "Shop With Us" },
 ];
 
 export const features = [
@@ -103,7 +103,7 @@ export const timeline = [
   "Founded in 2023 in Dubai to support UAE cargo customers.",
   "Opened regular UAE to Tanzania cargo routes.",
   "Added procurement, sourcing, and inspection services.",
-  "Expanded customer portal and shipment tracking workflows.",
+  "Expanded online shipment tracking workflows.",
 ];
 
 export const sampleTracking = {

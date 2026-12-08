@@ -1,6 +1,6 @@
 export const copy = {
   en: {
-    nav: ["Home", "About", "Services", "Tracking", "Pricing", "Contact", "Portal"],
+    nav: ["Home", "About", "Services", "Tracking", "Pricing", "Contact", "Shop With Us"],
     requestQuote: "Request Quote",
     heroTitle: "International Cargo Made Clear, Fast, and Reliable.",
     heroText:
@@ -15,7 +15,7 @@ export const copy = {
     cargoDetails: "Cargo details, weight, volume, delivery needs",
   },
   sw: {
-    nav: ["Nyumbani", "Kuhusu", "Huduma", "Ufuatiliaji", "Bei", "Mawasiliano", "Portal"],
+    nav: ["Nyumbani", "Kuhusu", "Huduma", "Ufuatiliaji", "Bei", "Mawasiliano", "Nunua Nasi"],
     requestQuote: "Omba Bei",
     heroTitle: "Usafirishaji wa Mizigo kwa Uwazi, Kasi, na Uhakika.",
     heroText:
