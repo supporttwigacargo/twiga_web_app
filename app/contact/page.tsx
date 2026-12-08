@@ -4,7 +4,8 @@ import { QuoteForm } from "@/components/sections/quote-form";
 import { LinkButton } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { whatsappLink } from "@/lib/utils";
-import { Instagram, Mail, MapPin, MessageCircle, Music2, Phone } from "lucide-react";
+import { Mail, MapPin, Phone } from "lucide-react";
+import { InstagramIcon, TikTokIcon, WhatsAppIcon } from "@/components/ui/brand-icons";
 
 export const metadata: Metadata = {
   title: "Contact",
@@ -21,8 +22,8 @@ export default function ContactPage() {
           <Office title="Dubai Office" address="Avon Building, Sabkha Road, Deira, Dubai, UAE" phone="+971 50 992 1034" />
           <Office title="Tanzania Office" address="Mwinyijuma RD House No 15, Mwananyamala, Kinondoni, Dar es Salaam" phone="+255 623 020 266" />
           <div className="flex flex-wrap gap-3">
-            <LinkButton href={whatsappLink("Hello Twiga Star Cargo, I need cargo support.")} target="_blank" rel="noreferrer" className="gap-2">
-              <MessageCircle size={18} /> WhatsApp
+            <LinkButton href={whatsappLink("Hello Twiga Star Cargo, I need cargo support.")} target="_blank" rel="noreferrer" className="gap-2 bg-[#25D366] shadow-[inset_0_1px_0_rgba(255,255,255,0.35),0_4px_0_#128C7E,0_14px_22px_-10px_rgba(37,211,102,0.6)] hover:bg-[#2EE070] active:shadow-[inset_0_1px_0_rgba(255,255,255,0.35),0_1px_0_#128C7E]">
+              <WhatsAppIcon size={18} /> WhatsApp
             </LinkButton>
             <LinkButton href="tel:+971509921034" variant="secondary" className="gap-2">
               <Phone size={18} /> Call
@@ -37,7 +38,7 @@ export default function ContactPage() {
               variant="secondary"
               className="gap-2"
             >
-              <Instagram size={18} /> Instagram
+              <InstagramIcon size={18} className="text-[#E1306C]" /> Instagram
             </LinkButton>
             <LinkButton
               href="https://www.tiktok.com/@twigastar_cargo?_r=1&_t=ZS-97C7xAJm9si"
@@ -46,7 +47,7 @@ export default function ContactPage() {
               variant="secondary"
               className="gap-2"
             >
-              <Music2 size={18} /> TikTok
+              <TikTokIcon size={18} className="text-black" /> TikTok
             </LinkButton>
           </div>
         </div>

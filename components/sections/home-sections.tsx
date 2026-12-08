@@ -5,6 +5,7 @@ import { ArrowRight, CheckCircle2, PackageCheck, Pause, Plane, Play, Route, Ship
 import { animate, motion, useInView, useReducedMotion } from "framer-motion";
 import { useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
+import { Tilt3D } from "@/components/ui/tilt-3d";
 import Image from "next/image";
 import { LinkButton } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -90,7 +91,7 @@ export function HomeHero() {
               ["Procurement", "Supplier support"],
             ].map(([value, label]) => (
               <div
-                className="rounded-2xl border border-brand-taupe/80 bg-white p-4 shadow-sm transition duration-300 hover:-translate-y-0.5 hover:border-brand-primary/30 hover:shadow-lift"
+                className="depth-3d rounded-2xl border border-brand-taupe/80 bg-white p-4 transition duration-300 hover:-translate-y-1"
                 key={value}
               >
                 <p className="text-xl font-black text-brand-primary">{value}</p>
@@ -108,6 +109,7 @@ export function HomeHero() {
             animate={{ scale: 1, opacity: 0.8 }}
             transition={{ duration: 1, delay: 0.3, ease }}
           />
+          <Tilt3D>
           <motion.div
             className="zoom-frame relative overflow-hidden rounded-[34px] bg-brand-primary shadow-premium"
             initial={{ clipPath: "inset(12% 12% 12% 12% round 34px)", opacity: 0 }}
@@ -151,6 +153,7 @@ export function HomeHero() {
               })}
             </motion.div>
           </motion.div>
+          </Tilt3D>
           <motion.div
             className="absolute -left-4 top-8 hidden w-[min(520px,70%)] lg:block"
             initial={{ opacity: 0, x: -24 }}
@@ -180,14 +183,14 @@ export function HomeHero() {
         </div>
       </div>
       <motion.div
-        className="relative mt-8 grid gap-4 rounded-[28px] border border-brand-taupe/70 bg-white p-4 shadow-sm md:grid-cols-3"
+        className="relative mt-8 grid gap-4 rounded-[28px] border border-brand-taupe/70 bg-brand-background p-4 pb-6 shadow-sm md:grid-cols-3"
         initial={{ opacity: 0, y: 20 }}
         whileInView={{ opacity: 1, y: 0 }}
         viewport={{ once: true }}
         transition={{ duration: 0.7, ease }}
       >
         {stats.map((stat) => (
-          <div className="rounded-2xl bg-brand-background p-5 text-center" key={stat.label}>
+          <div className="depth-3d rounded-2xl bg-white p-5 text-center" key={stat.label}>
             <p className="text-3xl font-black text-brand-primary">
               <CountUp value={stat.value} />
             </p>
@@ -236,7 +239,7 @@ function CountUp({ value }: { value: string }) {
 function RouteMap() {
   const [paused, setPaused] = useState(false);
   return (
-    <div className={cn("relative rounded-3xl border border-white/10 bg-white/[0.04] p-5", paused && "route-paused")}>
+    <div className={cn("relative rounded-3xl border border-white/10 bg-white/[0.04] p-5 shadow-[0_30px_60px_-20px_rgba(0,0,0,0.55)]", paused && "route-paused")}>
       <svg viewBox="0 0 740 230" className="h-auto w-full" role="img" aria-label="Cargo route from Dubai, UAE to Dar es Salaam, Tanzania">
         <path d="M 60 190 C 220 20, 520 20, 680 170" fill="none" stroke="rgba(255,255,255,0.12)" strokeWidth="10" strokeLinecap="round" />
         <path className="route-dash" d="M 60 190 C 220 20, 520 20, 680 170" fill="none" stroke="#E81C24" strokeWidth="3" strokeLinecap="round" />
@@ -287,8 +290,10 @@ export function HomeContent() {
             return (
               <Reveal delay={index * 0.05} key={feature.title}>
                 <Card className="group h-full border-brand-taupe/70 p-6 transition duration-300 ease-out hover:-translate-y-0.5 hover:border-brand-primary/30 hover:shadow-lift">
-                  <span className="mb-5 grid h-12 w-12 place-items-center rounded-xl bg-brand-taupe/70 text-brand-primary transition-colors duration-300 group-hover:bg-brand-primary group-hover:text-white">
-                    <Icon size={28} />
+                  <span className="flip-3d mb-5 inline-block">
+                    <span className="grid h-12 w-12 place-items-center rounded-xl bg-brand-taupe/70 text-brand-primary transition-colors duration-300 group-hover:bg-brand-primary group-hover:text-white">
+                      <Icon size={28} />
+                    </span>
                   </span>
                   <h3 className="text-xl font-black text-brand-accent dark:text-white">{feature.title}</h3>
                   <p className="mt-3 leading-7 text-[#5A6478] dark:text-slate-300">{feature.text}</p>
@@ -341,8 +346,10 @@ export function HomeContent() {
               <Reveal delay={index * 0.04} key={service.title}>
                 <Card className="group h-full overflow-hidden border-brand-taupe/70 p-6 transition duration-300 ease-out hover:-translate-y-0.5 hover:border-brand-primary/30 hover:shadow-lift">
                   <div className="mb-5 flex items-center justify-between">
-                    <span className="grid h-12 w-12 place-items-center rounded-xl bg-brand-primary text-white transition-colors duration-300 group-hover:bg-brand-secondary">
-                      <Icon size={26} />
+                    <span className="flip-3d inline-block">
+                      <span className="grid h-12 w-12 place-items-center rounded-xl bg-brand-primary text-white shadow-[0_4px_0_#152750] transition-colors duration-300 group-hover:bg-brand-secondary group-hover:shadow-[0_4px_0_#9E1117]">
+                        <Icon size={26} />
+                      </span>
                     </span>
                     <ArrowRight className="text-brand-secondary transition group-hover:translate-x-1" />
                   </div>
@@ -369,7 +376,7 @@ export function HomeContent() {
             ].map((item) => {
               const Icon = item.icon;
               return (
-                <div className="group rounded-2xl bg-white/10 p-5 transition duration-300 hover:-translate-y-0.5 hover:bg-white/15" key={item.label}>
+                <div className="group rounded-2xl bg-white/10 p-5 shadow-[0_5px_0_rgba(0,0,0,0.25)] transition duration-300 hover:-translate-y-1 hover:bg-white/15 hover:shadow-[0_8px_0_rgba(0,0,0,0.25)]" key={item.label}>
                   <Icon className="text-[#FF5A60] transition-transform duration-300 group-hover:scale-110" />
                   <p className="mt-4 font-black">{item.label}</p>
                 </div>
@@ -377,7 +384,9 @@ export function HomeContent() {
             })}
             </div>
           </div>
-          <RouteMap />
+          <Tilt3D max={8}>
+            <RouteMap />
+          </Tilt3D>
         </div>
       </section>
 

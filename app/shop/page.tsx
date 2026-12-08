@@ -3,7 +3,8 @@ import { SectionHeader } from "@/components/sections/section-header";
 import { LinkButton } from "@/components/ui/button";
 import { shopPlatforms } from "@/lib/shop";
 import { whatsappLink } from "@/lib/utils";
-import { ExternalLink, MessageCircle, PackageCheck, ShoppingCart, Truck } from "lucide-react";
+import { ExternalLink, PackageCheck, ShoppingCart, Truck } from "lucide-react";
+import { WhatsAppIcon } from "@/components/ui/brand-icons";
 
 export const metadata: Metadata = {
   title: "Shop With Us",
@@ -87,7 +88,7 @@ export default function ShopPage() {
         </div>
         <div className="mt-10 text-center">
           <LinkButton href={whatsappLink("Hello Twiga Star Cargo, I want to shop online and ship to Tanzania.")} target="_blank" rel="noreferrer" className="gap-2">
-            <MessageCircle size={18} /> Ask us on WhatsApp
+            <WhatsAppIcon size={18} /> Ask us on WhatsApp
           </LinkButton>
         </div>
       </section>
