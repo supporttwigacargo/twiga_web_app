@@ -18,13 +18,13 @@ export default function ContactPage() {
       <div className="mt-12 grid gap-8 lg:grid-cols-[1fr_0.9fr]">
         <QuoteForm />
         <div className="grid gap-5">
-          <Office title="Dubai Office" address="Avon Building, Sabkha Road, Deira, Dubai, UAE" phone="+971 54 285 9771" />
-          <Office title="Tanzania Office" address="Mwinyijuma RD House No 15, Mwananyamala, Kinondoni, Dar es Salaam" phone="+255 764 262 132" />
+          <Office title="Dubai Office" address="Avon Building, Sabkha Road, Deira, Dubai, UAE" phone="+971 50 992 1034" />
+          <Office title="Tanzania Office" address="Mwinyijuma RD House No 15, Mwananyamala, Kinondoni, Dar es Salaam" phone="+255 623 020 266" />
           <div className="flex flex-wrap gap-3">
             <LinkButton href={whatsappLink("Hello Twiga Star Cargo, I need cargo support.")} target="_blank" rel="noreferrer" className="gap-2">
               <MessageCircle size={18} /> WhatsApp
             </LinkButton>
-            <LinkButton href="tel:+971542859771" variant="secondary" className="gap-2">
+            <LinkButton href="tel:+971509921034" variant="secondary" className="gap-2">
               <Phone size={18} /> Call
             </LinkButton>
             <LinkButton href="mailto:info@twigastarcargo.com" variant="secondary" className="gap-2">

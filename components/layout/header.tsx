@@ -19,8 +19,8 @@ export function Header() {
     <header className="sticky top-0 z-50 border-b border-[#d4c3b3]/60 bg-[#fcfcfc]/95 backdrop-blur dark:border-slate-800 dark:bg-slate-950/92">
       <div className="container-px hidden h-10 items-center justify-between bg-brand-primary text-xs font-semibold text-white md:flex">
         <span>Head Office: Dubai, UAE | Branch: Dar es Salaam, Tanzania</span>
-        <a className="inline-flex items-center gap-2" href="tel:+971542859771">
-          <Phone size={14} /> +971 54 285 9771
+        <a className="inline-flex items-center gap-2" href="tel:+971509921034">
+          <Phone size={14} /> +971 50 992 1034
         </a>
       </div>
       <div className="container-px flex h-20 items-center justify-between gap-5">

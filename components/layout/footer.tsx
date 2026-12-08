@@ -1,7 +1,7 @@
 import { navItems } from "@/lib/data";
 import Image from "next/image";
 import Link from "next/link";
-import { Instagram, Mail, MapPin, Music2, Phone } from "lucide-react";
+import { Instagram, Mail, MapPin, MessageCircle, Music2, Phone } from "lucide-react";
 
 const socialLinks = [
   {
@@ -61,8 +61,9 @@ export function Footer() {
           <div className="grid gap-3 text-sm text-slate-300">
             <span className="flex gap-2"><MapPin size={17} /> Avon Building, Sabkha Road, Deira, Dubai, UAE</span>
             <span className="flex gap-2"><MapPin size={17} /> Mwinyijuma RD House No 15, Mwananyamala, Kinondoni, Dar es Salaam</span>
-            <a className="flex gap-2 hover:text-brand-secondary" href="tel:+971542859771"><Phone size={17} /> +971 54 285 9771</a>
-            <a className="flex gap-2 hover:text-brand-secondary" href="tel:+255764262132"><Phone size={17} /> +255 764 262 132</a>
+            <a className="flex gap-2 hover:text-brand-secondary" href="tel:+971509921034"><Phone size={17} /> Dubai: +971 50 992 1034</a>
+            <a className="flex gap-2 hover:text-brand-secondary" href="tel:+255623020266"><Phone size={17} /> Tanzania: +255 623 020 266</a>
+            <a className="flex gap-2 hover:text-brand-secondary" href="https://wa.me/971568482789" target="_blank" rel="noreferrer"><MessageCircle size={17} /> WhatsApp: +971 56 848 2789</a>
             <a className="flex gap-2 hover:text-brand-secondary" href="mailto:info@twigastarcargo.com"><Mail size={17} /> info@twigastarcargo.com</a>
           </div>
         </div>
