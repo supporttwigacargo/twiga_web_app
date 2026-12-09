@@ -23,7 +23,7 @@ export const shopPlatforms: ShopPlatform[] = [
   },
   {
     name: "Noon",
-    url: "https://www.noon.com/uae-en/",
+    url: "https://www.noon.com/uae-en/~creator-affa08b4fa6b43d",
     tagline: "UAE favourite for phones, beauty, home and daily deals.",
     bg: "#FEEE00",
     fg: "#1D1D1B",
