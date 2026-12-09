@@ -1,4 +1,5 @@
 import { navItems } from "@/lib/data";
+import { getT } from "@/lib/locale-server";
 import Image from "next/image";
 import Link from "next/link";
 import { Mail, MapPin, Phone } from "lucide-react";
@@ -22,14 +23,15 @@ const socialLinks = [
   },
 ];
 
-export function Footer() {
+export async function Footer() {
+  const t = await getT();
   return (
     <footer className="bg-brand-accent text-white">
       <div className="container-px grid gap-10 py-14 md:grid-cols-[1.2fr_0.8fr_0.8fr]">
         <div>
           <Image src="/twiga-star-cargo-logo-transparent.png" alt="Twiga Star Cargo" width={150} height={128} className="mb-5 h-20 w-auto rounded bg-white p-2" />
           <p className="max-w-md text-sm leading-7 text-slate-300">
-            Premium cargo, freight forwarding, procurement, and delivery services connecting Dubai, Tanzania, and international trade routes.
+            {t.footer.blurb}
           </p>
           <div className="mt-6 flex gap-4">
             {socialLinks.map((social) => (
@@ -47,17 +49,17 @@ export function Footer() {
           </div>
         </div>
         <div>
-          <h3 className="mb-4 text-lg font-black">Navigation</h3>
+          <h3 className="mb-4 text-lg font-black">{t.footer.navigation}</h3>
           <div className="grid gap-2">
-            {navItems.map((item) => (
+            {navItems.map((item, index) => (
               <Link className="text-sm text-slate-300 hover:text-brand-secondary" href={item.href} key={item.href}>
-                {item.label}
+                {t.header.nav[index]}
               </Link>
             ))}
           </div>
         </div>
         <div>
-          <h3 className="mb-4 text-lg font-black">Contact</h3>
+          <h3 className="mb-4 text-lg font-black">{t.footer.contact}</h3>
           <div className="grid gap-3 text-sm text-slate-300">
             <span className="flex gap-2"><MapPin size={17} /> Avon Building, Sabkha Road, Deira, Dubai, UAE</span>
             <span className="flex gap-2"><MapPin size={17} /> Mwinyijuma RD House No 15, Mwananyamala, Kinondoni, Dar es Salaam</span>
@@ -69,7 +71,7 @@ export function Footer() {
         </div>
       </div>
       <div className="container-px border-t border-white/10 py-5 text-sm text-slate-400">
-        &copy; {new Date().getFullYear()} Twiga Star Cargo LLC. All rights reserved.
+        &copy; {new Date().getFullYear()} Twiga Star Cargo LLC. {t.footer.rights}
       </div>
     </footer>
   );

@@ -1,6 +1,6 @@
 "use client";
 
-import { features, news, services, stats, testimonials } from "@/lib/data";
+import { features, services, stats, testimonials } from "@/lib/data";
 import { ArrowRight, CheckCircle2, PackageCheck, Pause, Plane, Play, Route, Ship, TimerReset, Warehouse } from "lucide-react";
 import { animate, motion, useInView, useReducedMotion } from "framer-motion";
 import { useEffect, useRef, useState } from "react";
@@ -13,7 +13,7 @@ import { SectionHeader } from "./section-header";
 import { QuoteForm } from "./quote-form";
 import { Reveal } from "./reveal";
 import { TrackingLookup } from "./tracking-lookup";
-import { copy } from "@/lib/i18n";
+import { useT } from "@/components/layout/locale-provider";
 
 const ease = [0.22, 1, 0.36, 1] as const;
 
@@ -27,10 +27,9 @@ const heroItem = {
   show: { opacity: 1, y: 0, transition: { duration: 0.7, ease } },
 };
 
-const headlineWords = ["Moving", "cargo", "with", "scale,", "speed,", "and"];
-
 export function HomeHero() {
-  const labels = copy.en;
+  const t = useT();
+  const labels = t.hero;
 
   return (
     <section className="container-px relative overflow-hidden bg-brand-background py-10 md:py-14">
@@ -48,11 +47,11 @@ export function HomeHero() {
               <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-brand-secondary opacity-60" />
               <span className="relative inline-flex h-2 w-2 rounded-full bg-brand-secondary" />
             </span>
-            Reliable freight, procurement, and delivery
+            {labels.badge}
           </motion.p>
           <h1 className="text-[3.25rem] font-black leading-[0.98] tracking-tight text-brand-accent md:text-7xl">
-            {headlineWords.map((word) => (
-              <span className="inline-block overflow-hidden pb-1 align-bottom" key={word}>
+            {labels.headlineWords.map((word, index) => (
+              <span className="inline-block overflow-hidden pb-1 align-bottom" key={`${index}-${word}`}>
                 <motion.span className="inline-block" variants={{ hidden: { y: "105%" }, show: { y: 0, transition: { duration: 0.75, ease } } }}>
                   {word}&nbsp;
                 </motion.span>
@@ -60,7 +59,7 @@ export function HomeHero() {
             ))}
             <span className="relative inline-block overflow-hidden pb-3 align-bottom">
               <motion.span className="inline-block text-brand-primary" variants={{ hidden: { y: "105%" }, show: { y: 0, transition: { duration: 0.75, ease } } }}>
-                certainty.
+                {labels.headlineLast}
               </motion.span>
               <svg aria-hidden viewBox="0 0 300 20" preserveAspectRatio="none" className="absolute bottom-0 left-0 h-3 w-[92%]">
                 <motion.path
@@ -75,7 +74,7 @@ export function HomeHero() {
             </span>
           </h1>
           <motion.p variants={heroItem} className="mt-6 max-w-2xl text-lg leading-8 text-brand-muted">
-            {labels.heroText}
+            {labels.text}
           </motion.p>
           <motion.div variants={heroItem} className="mt-8 flex flex-wrap gap-3">
             <LinkButton href="/pricing" className="group gap-2">
@@ -85,11 +84,7 @@ export function HomeHero() {
             <LinkButton href="/tracking" variant="secondary">{labels.trackShipment}</LinkButton>
           </motion.div>
           <motion.div variants={heroItem} className="mt-9 grid max-w-2xl gap-3 sm:grid-cols-3">
-            {[
-              ["UAE - TZ", "Core route"],
-              ["Air + Sea", "Freight modes"],
-              ["Procurement", "Supplier support"],
-            ].map(([value, label]) => (
+            {labels.chips.map(([value, label]) => (
               <div
                 className="depth-3d rounded-2xl border border-brand-taupe/80 bg-white p-4 transition duration-300 hover:-translate-y-1"
                 key={value}
@@ -119,7 +114,7 @@ export function HomeHero() {
             <motion.div initial={{ scale: 1.12 }} animate={{ scale: 1 }} transition={{ duration: 1.6, delay: 0.15, ease }}>
               <Image
                 src="https://images.unsplash.com/photo-1494412651409-8963ce7935a7?auto=format&fit=crop&w=1300&q=85"
-                alt="Cargo container port logistics"
+                alt={labels.imageAlt}
                 width={1040}
                 height={860}
                 priority
@@ -134,9 +129,9 @@ export function HomeHero() {
               transition={{ duration: 0.7, delay: 0.75, ease }}
             >
               {[
-                { icon: Route, label: "Route", value: "Dubai - Dar" },
-                { icon: TimerReset, label: "ETA", value: "3-7 days" },
-                { icon: PackageCheck, label: "Status", value: "Tracked" },
+                { icon: Route, label: labels.route, value: labels.routeValue },
+                { icon: TimerReset, label: labels.eta, value: labels.etaValue },
+                { icon: PackageCheck, label: labels.status, value: labels.statusValue },
               ].map((item) => {
                 const Icon = item.icon;
                 return (
@@ -174,8 +169,8 @@ export function HomeHero() {
                   <Plane size={22} />
                 </span>
                 <div>
-                  <p className="text-sm font-bold text-brand-muted">Next dispatch</p>
-                  <p className="text-xl font-black text-brand-accent">Air Cargo</p>
+                  <p className="text-sm font-bold text-brand-muted">{labels.nextDispatch}</p>
+                  <p className="text-xl font-black text-brand-accent">{labels.airCargo}</p>
                 </div>
               </div>
             </div>
@@ -189,12 +184,12 @@ export function HomeHero() {
         viewport={{ once: true }}
         transition={{ duration: 0.7, ease }}
       >
-        {stats.map((stat) => (
+        {stats.map((stat, index) => (
           <div className="depth-3d rounded-2xl bg-white p-5 text-center" key={stat.label}>
             <p className="text-3xl font-black text-brand-primary">
               <CountUp value={stat.value} />
             </p>
-            <p className="mt-1 text-xs font-black uppercase tracking-wider text-brand-muted">{stat.label}</p>
+            <p className="mt-1 text-xs font-black uppercase tracking-wider text-brand-muted">{t.stats[index]}</p>
           </div>
         ))}
       </motion.div>
@@ -237,10 +232,11 @@ function CountUp({ value }: { value: string }) {
 
 /** Navy band: an arc from Dubai to Dar es Salaam with a plane flying along it. */
 function RouteMap() {
+  const t = useT().home;
   const [paused, setPaused] = useState(false);
   return (
     <div className={cn("relative rounded-3xl border border-white/10 bg-white/[0.04] p-5 shadow-[0_30px_60px_-20px_rgba(0,0,0,0.55)]", paused && "route-paused")}>
-      <svg viewBox="0 0 740 230" className="h-auto w-full" role="img" aria-label="Cargo route from Dubai, UAE to Dar es Salaam, Tanzania">
+      <svg viewBox="0 0 740 230" className="h-auto w-full" role="img" aria-label={t.routeAria}>
         <path d="M 60 190 C 220 20, 520 20, 680 170" fill="none" stroke="rgba(255,255,255,0.12)" strokeWidth="10" strokeLinecap="round" />
         <path className="route-dash" d="M 60 190 C 220 20, 520 20, 680 170" fill="none" stroke="#E81C24" strokeWidth="3" strokeLinecap="round" />
         {[
@@ -264,7 +260,7 @@ function RouteMap() {
         type="button"
         onClick={() => setPaused(!paused)}
         className="absolute right-3 top-3 grid h-11 w-11 place-items-center rounded-full bg-white/10 text-white transition hover:bg-white/20 active:scale-95"
-        aria-label={paused ? "Play route animation" : "Pause route animation"}
+        aria-label={paused ? t.playRoute : t.pauseRoute}
       >
         {paused ? <Play size={16} /> : <Pause size={16} />}
       </button>
@@ -273,22 +269,27 @@ function RouteMap() {
 }
 
 export function HomeContent() {
-  const preview = services.flatMap((group) => group.items).slice(0, 6);
+  const all = useT();
+  const t = all.home;
+  const preview = services
+    .flatMap((group, g) => group.items.map((item, i) => ({ ...item, ...all.services[g].items[i] })))
+    .slice(0, 6);
 
   return (
     <>
       <section className="container-px bg-white py-20">
         <Reveal>
           <SectionHeader
-            title="Cargo Services Designed for Modern Trade"
-            text="A professional logistics partner for individuals, retailers, wholesalers, and companies moving goods between UAE, Tanzania, and global markets."
+            title={t.introTitle}
+            text={t.introText}
           />
         </Reveal>
         <div className="mt-12 grid gap-5 md:grid-cols-2 lg:grid-cols-4">
-          {features.map((feature, index) => {
-            const Icon = feature.icon;
+          {features.map((item, index) => {
+            const Icon = item.icon;
+            const feature = all.features[index];
             return (
-              <Reveal delay={index * 0.05} key={feature.title}>
+              <Reveal delay={index * 0.05} key={index}>
                 <Card className="group h-full border-brand-taupe/70 p-6 transition duration-300 ease-out hover:-translate-y-0.5 hover:border-brand-primary/30 hover:shadow-lift">
                   <span className="flip-3d mb-5 inline-block">
                     <span className="grid h-12 w-12 place-items-center rounded-xl bg-brand-taupe/70 text-brand-primary transition-colors duration-300 group-hover:bg-brand-primary group-hover:text-white">
@@ -310,7 +311,7 @@ export function HomeContent() {
             <div className="zoom-frame rounded-[30px] shadow-premium">
               <Image
                 src="https://images.unsplash.com/photo-1586528116311-ad8dd3c8310d?auto=format&fit=crop&w=1100&q=85"
-                alt="Warehouse cargo and logistics"
+                alt={t.warehouseAlt}
                 width={900}
                 height={640}
                 className="aspect-[4/3] w-full object-cover"
@@ -319,12 +320,12 @@ export function HomeContent() {
           </Reveal>
           <Reveal delay={0.1}>
             <div>
-              <p className="mb-3 text-sm font-black uppercase tracking-[0.18em] text-brand-secondary">Why choose us</p>
+              <p className="mb-3 text-sm font-black uppercase tracking-[0.18em] text-brand-secondary">{t.whyEyebrow}</p>
               <h2 className="text-4xl font-black tracking-tight text-brand-accent dark:text-white md:text-5xl">
-                Built around transparency, speed, and trade confidence.
+                {t.whyTitle}
               </h2>
               <div className="mt-6 grid gap-4">
-                {["Dubai and Dar es Salaam operations", "Air, sea, road, and door-to-door options", "Procurement and supplier support", "Online shipment tracking"].map((item) => (
+                {t.whyList.map((item) => (
                   <p className="flex gap-3 text-lg font-bold text-brand-primary dark:text-slate-200" key={item}>
                     <CheckCircle2 className="mt-1 shrink-0 text-brand-secondary" /> {item}
                   </p>
@@ -337,13 +338,13 @@ export function HomeContent() {
 
       <section className="container-px bg-white py-20">
         <Reveal>
-          <SectionHeader title="Services Preview" text="Apex-style service discovery, rebuilt with Twiga Star Cargo branding and broader logistics capabilities." />
+          <SectionHeader title={t.previewTitle} text={t.previewText} />
         </Reveal>
         <div className="mt-12 grid gap-5 md:grid-cols-2 lg:grid-cols-3">
           {preview.map((service, index) => {
             const Icon = service.icon;
             return (
-              <Reveal delay={index * 0.04} key={service.title}>
+              <Reveal delay={index * 0.04} key={index}>
                 <Card className="group h-full overflow-hidden border-brand-taupe/70 p-6 transition duration-300 ease-out hover:-translate-y-0.5 hover:border-brand-primary/30 hover:shadow-lift">
                   <div className="mb-5 flex items-center justify-between">
                     <span className="flip-3d inline-block">
@@ -366,13 +367,13 @@ export function HomeContent() {
         <div aria-hidden className="pointer-events-none absolute -right-32 -top-32 h-96 w-96 rounded-full bg-brand-secondary/20 blur-3xl" />
         <div className="relative grid items-center gap-10 lg:grid-cols-[0.8fr_1.2fr]">
           <div>
-            <h2 className="text-4xl font-black md:text-5xl">One cargo partner for every route.</h2>
-            <p className="mt-4 max-w-xl text-white/75">Move fast parcels by air, consolidate by sea, or coordinate procurement and supplier checks before shipping.</p>
+            <h2 className="text-4xl font-black md:text-5xl">{t.bandTitle}</h2>
+            <p className="mt-4 max-w-xl text-white/75">{t.bandText}</p>
             <div className="mt-8 grid gap-3 sm:grid-cols-3">
             {[
-              { icon: Plane, label: "Air freight" },
-              { icon: Ship, label: "Sea freight" },
-              { icon: Warehouse, label: "Warehousing" },
+              { icon: Plane, label: t.bandItems[0] },
+              { icon: Ship, label: t.bandItems[1] },
+              { icon: Warehouse, label: t.bandItems[2] },
             ].map((item) => {
               const Icon = item.icon;
               return (
@@ -393,9 +394,9 @@ export function HomeContent() {
       <section className="container-px py-20">
         <div className="grid gap-12 lg:grid-cols-[1fr_0.9fr]">
           <div>
-            <SectionHeader className="mx-0 text-left" title="What Customers Say" text="Professional service for traders, businesses, and personal cargo customers." />
+            <SectionHeader className="mx-0 text-left" title={t.testimonialsTitle} text={t.testimonialsText} />
             <div className="mt-8 grid gap-5">
-              {testimonials.map((item) => (
+              {testimonials.map((person, index) => ({ ...person, ...all.testimonials[index] })).map((item) => (
                 <Card className="border-l-4 border-l-brand-secondary p-6 transition duration-300 hover:-translate-y-0.5 hover:shadow-lift" key={item.name}>
                   <p className="text-lg leading-8 text-slate-700 dark:text-slate-200">"{item.quote}"</p>
                   <p className="mt-4 font-black text-brand-primary dark:text-white">{item.name}</p>
@@ -405,9 +406,9 @@ export function HomeContent() {
             </div>
           </div>
           <div>
-            <SectionHeader className="mx-0 text-left" title="Latest News" text="Helpful cargo, sourcing, and logistics updates." />
+            <SectionHeader className="mx-0 text-left" title={t.newsTitle} text={t.newsText} />
             <div className="mt-8 grid gap-5">
-              {news.map((item) => (
+              {all.news.map((item) => (
                 <Card className="p-6 transition duration-300 hover:-translate-y-0.5 hover:border-brand-primary/30 hover:shadow-lift" key={item.title}>
                   <p className="text-sm font-black uppercase tracking-wider text-brand-secondary">{item.date}</p>
                   <h3 className="mt-2 text-xl font-black text-brand-accent">{item.title}</h3>
@@ -423,8 +424,8 @@ export function HomeContent() {
         <div className="relative grid gap-10 overflow-hidden rounded-[28px] bg-brand-accent p-8 text-white md:p-12 lg:grid-cols-[0.8fr_1.2fr]">
           <div aria-hidden className="pointer-events-none absolute -bottom-24 -left-24 h-72 w-72 rounded-full bg-brand-secondary/25 blur-3xl" />
           <div>
-            <h2 className="text-4xl font-black">Request a cargo quote today.</h2>
-            <p className="mt-4 leading-8 text-slate-300">Send shipment details and the Twiga Star Cargo team will prepare a practical freight option in AED or TZS.</p>
+            <h2 className="text-4xl font-black">{t.quoteTitle}</h2>
+            <p className="mt-4 leading-8 text-slate-300">{t.quoteText}</p>
           </div>
           <QuoteForm />
         </div>

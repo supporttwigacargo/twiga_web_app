@@ -9,13 +9,15 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { LinkButton } from "@/components/ui/button";
-import { copy } from "@/lib/i18n";
+import { useT } from "./locale-provider";
+import { LanguageSwitcher } from "./language-switcher";
 
 export function Header() {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
-  const labels = copy.en;
+  const t = useT();
+  const labels = t.header;
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 8);
@@ -32,7 +34,7 @@ export function Header() {
       )}
     >
       <div className="container-px hidden h-10 items-center justify-between bg-brand-primary text-xs font-semibold text-white md:flex">
-        <span>Head Office: Dubai, UAE | Branch: Dar es Salaam, Tanzania</span>
+        <span>{labels.topbar}</span>
         <a className="inline-flex items-center gap-2 transition-colors hover:text-[#FFB3B6]" href="tel:+971509921034">
           <Phone size={14} /> +971 50 992 1034
         </a>
@@ -80,19 +82,23 @@ export function Header() {
           })}
         </nav>
 
-        <div className="hidden items-center gap-2 lg:flex">
+        <div className="hidden items-center gap-3 lg:flex">
+          <LanguageSwitcher />
           <LinkButton href="/contact">{labels.requestQuote}</LinkButton>
         </div>
 
+        <div className="flex items-center gap-2 lg:hidden">
+        <LanguageSwitcher />
         <button
           type="button"
           className="grid h-11 w-11 place-items-center rounded-lg border border-slate-200 lg:hidden dark:border-slate-700"
           onClick={() => setOpen(!open)}
-          aria-label={open ? "Close menu" : "Open menu"}
+          aria-label={open ? labels.closeMenu : labels.openMenu}
           aria-expanded={open}
         >
           {open ? <X /> : <Menu />}
         </button>
+        </div>
       </div>
       <AnimatePresence initial={false}>
         {open ? (

@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Check, Copy } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useT } from "@/components/layout/locale-provider";
 
 async function copyText(text: string) {
   try {
@@ -23,8 +24,9 @@ async function copyText(text: string) {
   }
 }
 
-export function CopyButton({ text, label = "Copy", className, size = "md" }: { text: string; label?: string; className?: string; size?: "sm" | "md" }) {
+export function CopyButton({ text, label, className, size = "md" }: { text: string; label?: string; className?: string; size?: "sm" | "md" }) {
   const [copied, setCopied] = useState(false);
+  const t = useT().copy;
 
   return (
     <button
@@ -44,7 +46,7 @@ export function CopyButton({ text, label = "Copy", className, size = "md" }: { t
       )}
     >
       {copied ? <Check size={size === "md" ? 18 : 14} /> : <Copy size={size === "md" ? 18 : 14} />}
-      {copied ? "Copied!" : label}
+      {copied ? t.copied : (label ?? t.copy)}
     </button>
   );
 }

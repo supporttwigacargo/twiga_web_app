@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { getT } from "@/lib/locale-server";
 import { SectionHeader } from "@/components/sections/section-header";
 import { QuoteForm } from "@/components/sections/quote-form";
 import { LinkButton } from "@/components/ui/button";
@@ -7,29 +8,29 @@ import { whatsappLink } from "@/lib/utils";
 import { Mail, MapPin, Phone } from "lucide-react";
 import { InstagramIcon, TikTokIcon, WhatsAppIcon } from "@/components/ui/brand-icons";
 
-export const metadata: Metadata = {
-  title: "Contact",
-  description: "Contact Twiga Star Cargo LLC Dubai office and Dar es Salaam branch for cargo, procurement, and delivery services.",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  return (await getT()).meta.contact;
+}
 
-export default function ContactPage() {
+export default async function ContactPage() {
+  const t = (await getT()).contact;
   return (
     <main className="container-px py-20">
-      <SectionHeader title="Keep in Touch With Twiga Star Cargo" text="Send shipment details, request rates, or contact our Dubai and Tanzania offices directly." />
+      <SectionHeader title={t.title} text={t.text} />
       <div className="mt-12 grid gap-8 lg:grid-cols-[1fr_0.9fr]">
         <QuoteForm />
         <div className="grid gap-5">
-          <Office title="Dubai Office" address="Avon Building, Sabkha Road, Deira, Dubai, UAE" phone="+971 50 992 1034" />
-          <Office title="Tanzania Office" address="Mwinyijuma RD House No 15, Mwananyamala, Kinondoni, Dar es Salaam" phone="+255 623 020 266" />
+          <Office title={t.dubaiOffice} address="Avon Building, Sabkha Road, Deira, Dubai, UAE" phone="+971 50 992 1034" />
+          <Office title={t.tanzaniaOffice} address="Mwinyijuma RD House No 15, Mwananyamala, Kinondoni, Dar es Salaam" phone="+255 623 020 266" />
           <div className="flex flex-wrap gap-3">
-            <LinkButton href={whatsappLink("Hello Twiga Star Cargo, I need cargo support.")} target="_blank" rel="noreferrer" className="gap-2 bg-[#25D366] shadow-[inset_0_1px_0_rgba(255,255,255,0.35),0_4px_0_#128C7E,0_14px_22px_-10px_rgba(37,211,102,0.6)] hover:bg-[#2EE070] active:shadow-[inset_0_1px_0_rgba(255,255,255,0.35),0_1px_0_#128C7E]">
+            <LinkButton href={whatsappLink(t.whatsappMessage)} target="_blank" rel="noreferrer" className="gap-2 bg-[#25D366] shadow-[inset_0_1px_0_rgba(255,255,255,0.35),0_4px_0_#128C7E,0_14px_22px_-10px_rgba(37,211,102,0.6)] hover:bg-[#2EE070] active:shadow-[inset_0_1px_0_rgba(255,255,255,0.35),0_1px_0_#128C7E]">
               <WhatsAppIcon size={18} /> WhatsApp
             </LinkButton>
             <LinkButton href="tel:+971509921034" variant="secondary" className="gap-2">
-              <Phone size={18} /> Call
+              <Phone size={18} /> {t.call}
             </LinkButton>
             <LinkButton href="mailto:info@twigastarcargo.com" variant="secondary" className="gap-2">
-              <Mail size={18} /> Email
+              <Mail size={18} /> {t.email}
             </LinkButton>
             <LinkButton
               href="https://www.instagram.com/twigastarcargo?utm_source=ig_web_button_share_sheet&igsh=ZDNlZDc0MzIxNw=="
@@ -54,13 +55,13 @@ export default function ContactPage() {
       </div>
       <div className="mt-10 grid gap-6 lg:grid-cols-2">
         <iframe
-          title="Dubai map"
+          title={t.dubaiMap}
           className="map-frame h-80 w-full rounded-lg border-0"
           loading="lazy"
           src="https://www.google.com/maps?q=Avon%20Building%20Sabkha%20Road%20Deira%20Dubai%20UAE&output=embed"
         />
         <iframe
-          title="Dar es Salaam map"
+          title={t.darMap}
           className="map-frame h-80 w-full rounded-lg border-0"
           loading="lazy"
           src="https://www.google.com/maps?q=Mwinyijuma%20Road%20House%20No%2015%20Mwananyamala%20Kinondoni%20Dar%20es%20Salaam&output=embed"

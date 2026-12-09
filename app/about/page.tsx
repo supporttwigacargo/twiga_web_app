@@ -1,54 +1,49 @@
 import type { Metadata } from "next";
+import { getT } from "@/lib/locale-server";
 import { Card } from "@/components/ui/card";
 import { SectionHeader } from "@/components/sections/section-header";
 import { Reveal } from "@/components/sections/reveal";
-import { timeline } from "@/lib/data";
 import { Eye, Gem, Handshake, Target } from "lucide-react";
 
-export const metadata: Metadata = {
-  title: "About Us",
-  description: "Learn about Twiga Star Cargo LLC, our mission, vision, values, and trusted Dubai to Tanzania logistics operations.",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  return (await getT()).meta.about;
+}
 
-const values = [
-  { title: "Reliability", text: "We keep cargo movement organized and visible.", icon: Handshake },
-  { title: "Transparency", text: "Clear shipment status, documentation, and pricing.", icon: Eye },
-  { title: "Trade Confidence", text: "Procurement support that reduces supplier and quality risk.", icon: Gem },
-  { title: "Speed", text: "Route planning that respects business deadlines.", icon: Target },
-];
+const valueIcons = [Handshake, Eye, Gem, Target];
 
-export default function AboutPage() {
+export default async function AboutPage() {
+  const t = (await getT()).about;
   return (
     <main>
       <section className="container-px bg-white py-20 dark:bg-slate-950">
         <Reveal>
           <SectionHeader
-            title="A Dubai Logistics Partner With East Africa Reach"
-            text="Twiga Star Cargo LLC supports customers moving products, parcels, commercial stock, and procurement orders through professional logistics coordination."
+            title={t.title}
+            text={t.text}
           />
         </Reveal>
       </section>
 
       <section className="container-px grid gap-5 py-16 md:grid-cols-2">
         <Card className="p-8">
-          <h2 className="text-3xl font-black text-brand-primary">Mission</h2>
+          <h2 className="text-3xl font-black text-brand-primary">{t.mission}</h2>
           <p className="mt-4 leading-8 text-slate-600 dark:text-slate-300">
-            To make cargo movement between UAE, Tanzania, and global markets simple, transparent, and dependable for every customer.
+            {t.missionText}
           </p>
         </Card>
         <Card className="p-8">
-          <h2 className="text-3xl font-black text-brand-primary">Vision</h2>
+          <h2 className="text-3xl font-black text-brand-primary">{t.vision}</h2>
           <p className="mt-4 leading-8 text-slate-600 dark:text-slate-300">
-            To become a trusted international logistics brand known for speed, professionalism, and trade support.
+            {t.visionText}
           </p>
         </Card>
       </section>
 
       <section className="container-px py-16">
-        <SectionHeader title="Core Values" />
+        <SectionHeader title={t.valuesTitle} />
         <div className="mt-10 grid gap-5 md:grid-cols-4">
-          {values.map((value) => {
-            const Icon = value.icon;
+          {t.values.map((value, index) => {
+            const Icon = valueIcons[index];
             return (
               <Card className="p-6" key={value.title}>
                 <Icon className="mb-4 text-brand-secondary" size={32} />
@@ -62,11 +57,11 @@ export default function AboutPage() {
 
       <section className="container-px grid gap-10 bg-brand-primary py-20 text-white lg:grid-cols-[0.8fr_1.2fr]">
         <div>
-          <h2 className="text-4xl font-black">Company Timeline</h2>
-          <p className="mt-4 leading-8 text-white/75">A growth path built around cargo customers and trade routes.</p>
+          <h2 className="text-4xl font-black">{t.timelineTitle}</h2>
+          <p className="mt-4 leading-8 text-white/75">{t.timelineText}</p>
         </div>
         <div className="grid gap-4">
-          {timeline.map((item, index) => (
+          {t.timeline.map((item, index) => (
             <div className="flex gap-4" key={item}>
               <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-brand-secondary font-black text-brand-accent">{index + 1}</span>
               <p className="pt-2 text-lg font-bold">{item}</p>
@@ -76,12 +71,12 @@ export default function AboutPage() {
       </section>
 
       <section className="container-px py-20">
-        <SectionHeader title="Why Customers Trust Twiga Star Cargo" text="A people-first team, structured operations, and a practical understanding of importers, exporters, and ecommerce sellers." />
+        <SectionHeader title={t.trustTitle} text={t.trustText} />
         <div className="mt-10 grid gap-5 md:grid-cols-3">
-          {["Dubai head office", "Dar es Salaam branch", "Responsive support team"].map((item) => (
+          {t.trustItems.map((item) => (
             <Card className="p-8 text-center" key={item}>
               <h3 className="text-2xl font-black text-brand-primary">{item}</h3>
-              <p className="mt-3 text-slate-600 dark:text-slate-300">Professional cargo coordination and customer communication.</p>
+              <p className="mt-3 text-slate-600 dark:text-slate-300">{t.trustItemText}</p>
             </Card>
           ))}
         </div>

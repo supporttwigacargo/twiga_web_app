@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { getT } from "@/lib/locale-server";
 import { SectionHeader } from "@/components/sections/section-header";
 import { LinkButton } from "@/components/ui/button";
 import { shopPlatforms } from "@/lib/shop";
@@ -7,24 +8,20 @@ import Link from "next/link";
 import { ArrowRight, PackageCheck, ShoppingCart, Truck } from "lucide-react";
 import { WhatsAppIcon } from "@/components/ui/brand-icons";
 
-export const metadata: Metadata = {
-  title: "Shop With Us",
-  description: "Shop online on Amazon, Noon, SHEIN, Temu and ZARA and let Twiga Star Cargo ship your orders from Dubai to Tanzania.",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  return (await getT()).meta.shop;
+}
 
-const steps = [
-  { icon: ShoppingCart, title: "Shop online", text: "Choose a store above, copy our Dubai office address and use it at checkout." },
-  { icon: PackageCheck, title: "We receive and pack", text: "Talk to us on WhatsApp for delivery details. We collect and consolidate your orders in Dubai." },
-  { icon: Truck, title: "We ship to you", text: "Your goods travel to Tanzania by air or sea and you track them online." },
-];
+const stepIcons = [ShoppingCart, PackageCheck, Truck];
 
-export default function ShopPage() {
+export default async function ShopPage() {
+  const t = (await getT()).shop;
   return (
     <main className="container-px py-20">
       <SectionHeader
-        eyebrow="Shop With Us"
-        title="Buy Online. We Ship It Home."
-        text="Shop from the biggest online stores in the UAE and let Twiga Star Cargo bring your orders to Tanzania."
+        eyebrow={t.eyebrow}
+        title={t.title}
+        text={t.text}
       />
 
       <div className="mx-auto mt-14 grid max-w-6xl grid-cols-2 gap-x-5 gap-y-10 sm:grid-cols-3 lg:grid-cols-5 lg:gap-6">
@@ -32,7 +29,7 @@ export default function ShopPage() {
           <Link
             key={shop.slug}
             href={`/shop/${shop.slug}`}
-            aria-label={`Shop on ${shop.name}`}
+            aria-label={t.shopOn(shop.name)}
             className="group block [perspective:900px] focus:outline-none"
           >
             <div className="rounded-2xl transition-transform duration-500 ease-out [transform-style:preserve-3d] [transform:rotateX(10deg)_rotateY(-12deg)] group-hover:[transform:rotateX(0deg)_rotateY(0deg)_translateY(-6px)] group-focus-visible:ring-4 group-focus-visible:ring-brand-secondary">
@@ -60,19 +57,19 @@ export default function ShopPage() {
             </div>
             <div className="mt-5 text-center">
               <p className="inline-flex items-center gap-2 text-base font-black sm:text-lg text-brand-accent group-hover:text-brand-secondary dark:text-white">
-                Shop on {shop.name} <ArrowRight size={16} />
+                {t.shopOn(shop.name)} <ArrowRight size={16} />
               </p>
-              <p className="mt-2 text-sm leading-6 text-slate-600 dark:text-slate-300">{shop.tagline}</p>
+              <p className="mt-2 text-sm leading-6 text-slate-600 dark:text-slate-300">{t.taglines[shop.slug] ?? shop.tagline}</p>
             </div>
           </Link>
         ))}
       </div>
 
       <section className="mx-auto mt-20 max-w-5xl">
-        <h2 className="text-center text-2xl font-black text-brand-primary md:text-3xl">How it works</h2>
+        <h2 className="text-center text-2xl font-black text-brand-primary md:text-3xl">{t.howItWorks}</h2>
         <div className="mt-8 grid gap-5 md:grid-cols-3">
-          {steps.map((step, index) => {
-            const Icon = step.icon;
+          {t.steps.map((step, index) => {
+            const Icon = stepIcons[index];
             return (
               <div key={step.title} className="rounded-lg border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900">
                 <div className="flex items-center gap-3">
@@ -86,8 +83,8 @@ export default function ShopPage() {
           })}
         </div>
         <div className="mt-10 text-center">
-          <LinkButton href={whatsappLink("Hello Twiga Star Cargo, I want to shop online and ship to Tanzania.")} target="_blank" rel="noreferrer" className="gap-2">
-            <WhatsAppIcon size={18} /> Ask us on WhatsApp
+          <LinkButton href={whatsappLink(t.whatsappMessage)} target="_blank" rel="noreferrer" className="gap-2">
+            <WhatsAppIcon size={18} /> {t.askWhatsApp}
           </LinkButton>
         </div>
       </section>

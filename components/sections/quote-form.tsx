@@ -4,11 +4,11 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input, Select, Textarea } from "@/components/ui/form";
-import { copy } from "@/lib/i18n";
+import { useT } from "@/components/layout/locale-provider";
 
 export function QuoteForm() {
   const [sent, setSent] = useState(false);
-  const labels = copy.en;
+  const labels = useT().quote;
 
   return (
     <Card className="p-6">
@@ -22,23 +22,21 @@ export function QuoteForm() {
         <div className="grid gap-4 md:grid-cols-2">
           <Input placeholder={labels.name} required />
           <Input placeholder={labels.contact} required />
-          <Select defaultValue="Air Freight">
-            <option>Air Freight</option>
-            <option>Sea Freight</option>
-            <option>Road Freight</option>
-            <option>Procurement</option>
-            <option>Door-to-Door Delivery</option>
+          <Select defaultValue={labels.serviceOptions[0]} key={labels.serviceOptions[0]}>
+            {labels.serviceOptions.map((option) => (
+              <option key={option}>{option}</option>
+            ))}
           </Select>
           <Select defaultValue="AED">
             <option>AED</option>
             <option>TZS</option>
           </Select>
-          <Input placeholder="Origin" />
-          <Input placeholder="Destination" />
+          <Input placeholder={labels.origin} />
+          <Input placeholder={labels.destination} />
         </div>
         <Textarea rows={4} placeholder={labels.cargoDetails} />
-        <Button type="submit">{labels.quote}</Button>
-        {sent ? <p className="text-sm font-bold text-green-700">Quote request captured. Connect Supabase to store submissions.</p> : null}
+        <Button type="submit">{labels.submit}</Button>
+        {sent ? <p className="text-sm font-bold text-green-700">{labels.sent}</p> : null}
       </form>
     </Card>
   );

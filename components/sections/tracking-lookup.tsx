@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/form";
 import { supabase } from "@/lib/supabase";
+import { useT } from "@/components/layout/locale-provider";
 
 // Public tracking reads the Twiga Star Cargo management system
 // (app.twigastarcargo.com) through the RPC `get_public_shipment_tracking`.
@@ -25,7 +26,6 @@ type TrackingResult = {
 };
 
 const TRACKING_PATTERN = /^[A-Z0-9_-]{5,40}$/;
-const NOT_FOUND = "Shipment not found. Check the tracking number on your cargo receipt and try again.";
 
 function dateLabel(value?: string | null) {
   if (!value) return "—";
@@ -44,6 +44,8 @@ function isTrackingResult(value: unknown): value is TrackingResult {
 }
 
 export function TrackingLookup({ compact = false }: { compact?: boolean; showSampleResult?: boolean }) {
+  const t = useT().tracking;
+  const NOT_FOUND = t.notFound;
   const [tracking, setTracking] = useState("");
   const [result, setResult] = useState<TrackingResult | null>(null);
   const [message, setMessage] = useState("");
@@ -61,7 +63,7 @@ export function TrackingLookup({ compact = false }: { compact?: boolean; showSam
       return;
     }
     if (!supabase) {
-      setMessage("Tracking is temporarily unavailable. Please contact Twiga Star Cargo.");
+      setMessage(t.unavailable);
       return;
     }
     setLoading(true);
@@ -73,7 +75,7 @@ export function TrackingLookup({ compact = false }: { compact?: boolean; showSam
       else if (isTrackingResult(data)) setResult(data);
       else throw new Error("Unexpected tracking response");
     } catch {
-      if (id === requestId.current) setMessage("Unable to load tracking. Please try again or contact Twiga Star Cargo.");
+      if (id === requestId.current) setMessage(t.failed);
     } finally {
       if (id === requestId.current) setLoading(false);
     }
@@ -102,31 +104,31 @@ export function TrackingLookup({ compact = false }: { compact?: boolean; showSam
           setResult(null);
           setMessage("");
           setLoading(false);
-        }} placeholder="Enter tracking number e.g. TSC-SHP-20261201-0001" aria-label="Tracking number" required maxLength={40} autoCapitalize="characters" spellCheck={false} />
+        }} placeholder={t.placeholder} aria-label={t.aria} required maxLength={40} autoCapitalize="characters" spellCheck={false} />
         <Button type="submit" disabled={loading || !tracking.trim()} className="gap-2 whitespace-nowrap disabled:opacity-50">
-          <Search size={18} /> {loading ? "Searching…" : "Track Cargo"}
+          <Search size={18} /> {loading ? t.searching : t.track}
         </Button>
       </form>
       <div aria-live="polite" aria-busy={loading}>
         {message && <p className="mt-4 text-sm text-slate-700 dark:text-slate-200">{message}</p>}
         {result && <div className="mt-5 rounded-lg bg-slate-50 p-4 dark:bg-slate-950">
           <div className="grid gap-4 md:grid-cols-2">
-            <Info label="Tracking number" value={result.tracking_number} />
-            <Info label="Status" value={result.current_status} />
-            <Info label="Origin" value={result.origin || "—"} />
-            <Info label="Destination" value={result.destination || "—"} />
-            <Info label="Shipment method" value={methodLabel(result.shipment_method)} />
-            <Info label="Received" value={dateLabel(result.date_received)} />
-            {result.estimated_date && <Info label="Estimated arrival" value={dateLabel(result.estimated_date)} />}
-            <Info label="Last updated" value={dateLabel(result.latest_update)} />
+            <Info label={t.trackingNumber} value={result.tracking_number} />
+            <Info label={t.status} value={result.current_status} />
+            <Info label={t.origin} value={result.origin || "—"} />
+            <Info label={t.destination} value={result.destination || "—"} />
+            <Info label={t.method} value={methodLabel(result.shipment_method)} />
+            <Info label={t.received} value={dateLabel(result.date_received)} />
+            {result.estimated_date && <Info label={t.estimated} value={dateLabel(result.estimated_date)} />}
+            <Info label={t.updated} value={dateLabel(result.latest_update)} />
           </div>
           {!compact && timeline.length > 0 && <ol className="mt-6 space-y-4 border-l-2 border-brand-secondary pl-4">
             {timeline.map((step, index) => <li key={`${step.status}-${index}`} className={step.completed ? "" : "opacity-50"}>
               <p className="font-bold">{step.completed ? "✓ " : ""}{step.status}</p>
-              <p className="text-sm text-slate-500">{step.completed ? dateLabel(step.date) : "Pending"}</p>
+              <p className="text-sm text-slate-500">{step.completed ? dateLabel(step.date) : t.pending}</p>
             </li>)}
           </ol>}
-          {compact && <a className="mt-4 inline-block text-sm font-bold text-brand-secondary hover:underline" href={`/tracking?number=${encodeURIComponent(result.tracking_number)}`}>View full timeline →</a>}
+          {compact && <a className="mt-4 inline-block text-sm font-bold text-brand-secondary hover:underline" href={`/tracking?number=${encodeURIComponent(result.tracking_number)}`}>{t.viewTimeline}</a>}
         </div>}
       </div>
     </Card>
