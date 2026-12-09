@@ -2,18 +2,15 @@
 
 ## Unreleased
 
-### TWIGA STAR CARGO (copied from Kitomanga Logistics, 2026-12-03)
-- New, independent system for TWIGA STAR CARGO, copied from the Kitomanga
-  Logistics system (main @33f4978). The Kitomanga repository and database were
-  not changed.
-- Branding: name, logo, favicon, PWA/app icons, splash screens, colours (navy
-  `#223A72`, red `#E81C24`), page titles, PDFs and the Windows app now use
-  TWIGA STAR CARGO. Document numbers use the `TSC-` prefix
-  (`TSC-SHP`, `TSC-INV`, `TSC-RCP`, `TSC-PL`, `TSC-GRN`, `TSC-CUS`).
-- Migration `20261203090000_twiga_company_details.sql` fills the contact
-  details published on www.twigastarcargo.com (only blank fields).
-- Windows app restarts at version 1.0.0 with its own identifier
-  (`com.twigastarcargo.desktop`); Android and iPhone stay "Coming soon".
+### Per-piece prices in USD, AED (Dirham) or TZS
+- The price per piece now has a currency choice. It is converted to USD with
+  the shipment's exchange rate; when it is in the invoice currency it is billed
+  exactly as entered (e.g. 5 x TZS 50,000 = TZS 250,000 on a TZS invoice).
+- Migration `20261209150000_per_item_price_currency.sql` adds
+  `shipment_items.unit_price` and `price_currency` (existing per-piece prices
+  become USD) and updates `create_shipment` / `correct_shipment_invoice`.
+- `pnpm test:db:per-item-currency` and new unit tests cover it. The local
+  PostgreSQL emulation now returns dates as `YYYY-MM-DD`, like the real API.
 
 ### Items charged per piece (e.g. phones)
 - Each cargo item can be charged **By KG/CBM** (as before) or **Per piece**
@@ -37,6 +34,19 @@
 - `search_inventory` gains `p_location` and per-location quantities;
   `inventory_location_summary()` gives the totals.
 - `pnpm test:db:per-item`, new unit tests and two browser checks cover both.
+
+### TWIGA STAR CARGO (copied from Kitomanga Logistics, 2026-12-03)
+- New, independent system for TWIGA STAR CARGO, copied from the Kitomanga
+  Logistics system (main @33f4978). The Kitomanga repository and database were
+  not changed.
+- Branding: name, logo, favicon, PWA/app icons, splash screens, colours (navy
+  `#223A72`, red `#E81C24`), page titles, PDFs and the Windows app now use
+  TWIGA STAR CARGO. Document numbers use the `TSC-` prefix
+  (`TSC-SHP`, `TSC-INV`, `TSC-RCP`, `TSC-PL`, `TSC-GRN`, `TSC-CUS`).
+- Migration `20261203090000_twiga_company_details.sql` fills the contact
+  details published on www.twigastarcargo.com (only blank fields).
+- Windows app restarts at version 1.0.0 with its own identifier
+  (`com.twigastarcargo.desktop`); Android and iPhone stay "Coming soon".
 
 ### Shipment drafts (unfinished shipments)
 - The Create Shipment form now saves itself as a draft while staff type. Leaving
