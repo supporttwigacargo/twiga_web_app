@@ -7,6 +7,7 @@ import Modal from '../components/Modal'
 import ConfirmDialog from '../components/ConfirmDialog'
 import PageHeader from '../components/PageHeader'
 import Avatar from '../components/Avatar'
+import StaffLoginHistory from '../components/StaffLoginHistory'
 import type { Screen } from '../App'
 import type { User, UserRole } from '../types'
 import { useAppStore } from '../store/useAppStore'
@@ -250,6 +251,7 @@ export default function StaffRoles(_props: Props) {
         {users.map(user => <StaffCard key={user.id} user={user} isCurrent={user.id === currentUser?.id} onEdit={openEdit} onReset={openReset} onStatus={setStatusTarget} />)}
       </section>
 
+      <StaffLoginHistory users={users} />
       <RolePermissions />
 
       <Modal open={modal === 'add' || modal === 'edit'} onClose={() => !saving && setModal(null)} title={modal === 'add' ? 'Add Staff' : 'Edit Staff'} width="max-w-2xl">

@@ -126,6 +126,16 @@ try {
     await page.locator('aside').waitFor()
   })
 
+  await step('Staff Management shows when each user logged in', async () => {
+    await nav('Staff Management')
+    const history = page.getByTestId('staff-login-history')
+    await history.getByRole('cell', { name: 'Demo Administrator' }).first().waitFor({ timeout: 15000 })
+    const [row] = await backend.q("select count(*)::int n from public.staff_login_events where event = 'LOGIN'")
+    if (row.n < 1) throw new Error('login was not recorded')
+    await history.scrollIntoViewIfNeeded()
+    await shot(page, '04c-login-history')
+  })
+
   await step('customers list shows TSC-CUS numbers', async () => {
     await nav('Customers')
     await page.getByText('Demo Customer One').first().waitFor()

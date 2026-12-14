@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### Login and logout history
+- Every sign-in and Log out is recorded (staff member, time, device) in the new
+  `staff_login_events` table through `record_staff_session_event()`; the staff
+  member and time come from the server.
+- Staff Management shows a **Login History** panel (login time, logout time,
+  duration, device) with a staff filter. Only Admins can read it.
+- Closing the app without pressing Log out records no logout time.
+
 ### Every staff member can update status and edit shipments
 - Any active staff member (not only Admin/Manager) can now move a shipment to
   any status and use **Edit Shipment**. Skipping or going back a stage, and
