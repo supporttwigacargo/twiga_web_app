@@ -2,6 +2,22 @@
 
 ## Unreleased
 
+### Every staff member can update status and edit shipments
+- Any active staff member (not only Admin/Manager) can now move a shipment to
+  any status and use **Edit Shipment**. Skipping or going back a stage, and
+  every edit, still needs a reason.
+- New **Change History** panel on Shipment Detail shows who changed the status
+  or edited the shipment, when, the reason, and each field's old and new value.
+- Migration `20261214090000_all_staff_edit_shipments.sql` lifts the role checks
+  in `transition_shipment_status` and `correct_shipment_invoice`, lets staff
+  read `shipment_invoice_corrections`, and lets the edit RPC (only) replace
+  the invoice journal for staff.
+
+### Brought over from the Kitomanga system (2026-12-06 to 2026-12-09)
+- Item stickers print from a hidden frame; shipping labels and stickers print
+  on the thermal label roll; direct printing to the thermal printer from the
+  Windows app, with alignment tools (needs a new Windows app build).
+
 ### Per-piece prices in USD, AED (Dirham) or TZS
 - The price per piece now has a currency choice. It is converted to USD with
   the shipment's exchange rate; when it is in the invoice currency it is billed

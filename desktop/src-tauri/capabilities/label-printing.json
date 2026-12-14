@@ -4,7 +4,7 @@
   "description": "Lets the live web app list printers and send label print jobs straight to a printer. Nothing else native is exposed.",
   "windows": ["main"],
   "remote": {
-    "urls": ["https://app.kitomangalogistics.com", "https://app.kitomangalogistics.com/*"]
+    "urls": ["https://app.twigastarcargo.com", "https://app.twigastarcargo.com/*"]
   },
   "permissions": ["allow-list-printers", "allow-print-raw"]
 }

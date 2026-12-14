@@ -129,9 +129,9 @@ export function printItemStickers(
   const logoUrl = new URL(companyLogoUrl(settings.logoPath), window.location.href).href
   const roll = { width: settings.labelWidthMm, height: settings.labelHeightMm, gap: settings.labelGapMm }
   const html = buildItemStickerHtml(entries, size, window.location.origin, logoUrl, false, settings.companyName, roll)
-  document.querySelectorAll('iframe[data-kml-sticker-print]').forEach(frame => frame.remove())
+  document.querySelectorAll('iframe[data-tsc-sticker-print]').forEach(frame => frame.remove())
   const frame = document.createElement('iframe')
-  frame.setAttribute('data-kml-sticker-print', '')
+  frame.setAttribute('data-tsc-sticker-print', '')
   frame.setAttribute('aria-hidden', 'true')
   frame.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden'
   let printed = false

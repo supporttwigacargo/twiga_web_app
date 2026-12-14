@@ -132,7 +132,7 @@ pub async fn print_raw(printer: String, data: Vec<u8>, job_name: Option<String>)
         return Err("Nothing valid to print.".into());
     }
     #[cfg(windows)]
-    return win::print(&printer, &data, job_name.as_deref().unwrap_or("KITOMANGA labels"));
+    return win::print(&printer, &data, job_name.as_deref().unwrap_or("TWIGA STAR CARGO labels"));
     #[cfg(not(windows))]
     {
         let _ = job_name;

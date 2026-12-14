@@ -295,7 +295,7 @@ function DirectPrintCard({ settings }: { settings: CompanySettings }) {
   return (
     <SettingsCard title="Direct Label Printing (this computer)">
       {!available ? (
-        <p className="text-sm text-slate-500">Available in the KITOMANGA Windows app (version 1.0.2 or newer). Labels then print straight to the thermal printer at the label roll size above, without the print dialog. In a web browser, labels use the print dialog.</p>
+        <p className="text-sm text-slate-500">Available in the TWIGA STAR CARGO Windows app (version 1.0.2 or newer). Labels then print straight to the thermal printer at the label roll size above, without the print dialog. In a web browser, labels use the print dialog.</p>
       ) : (
         <div className="max-w-xl space-y-3">
           <Field label="Label printer">

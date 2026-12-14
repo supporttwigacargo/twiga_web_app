@@ -1,4 +1,4 @@
-// Direct label printing from the KITOMANGA Windows app: labels are drawn at
+// Direct label printing from the TWIGA STAR CARGO Windows app: labels are drawn at
 // the printer's resolution and sent to the chosen thermal printer as a RAW
 // job (no print dialog). In a normal browser, or before a printer is chosen
 // on this PC, printing falls back to the print dialog.
@@ -11,8 +11,8 @@ import { printShippingLabel } from './pdf'
 
 type Invoke = (command: string, args?: Record<string, unknown>) => Promise<unknown>
 
-const PRINTER_KEY = 'kml.directLabelPrinter'
-const ALIGNMENT_KEY = 'kml.directLabelAlignment'
+const PRINTER_KEY = 'tsc.directLabelPrinter'
+const ALIGNMENT_KEY = 'tsc.directLabelAlignment'
 
 /** How labels line up on this PC's printer (each printer and roll differs). */
 export interface LabelAlignment { gapSensor: boolean }
@@ -71,7 +71,7 @@ function rollOf(settings: CompanySettings): LabelRoll {
 
 async function sendBytes(printer: string, job: Uint8Array, jobName: string) {
   const invoke = tauriInvoke()
-  if (!invoke) throw new Error('Direct printing needs the KITOMANGA Windows app.')
+  if (!invoke) throw new Error('Direct printing needs the TWIGA STAR CARGO Windows app.')
   await invoke('print_raw', { printer, data: Array.from(job), jobName })
 }
 
@@ -81,7 +81,7 @@ async function send(printer: string, labels: MonoBitmap[], gapMm: number, jobNam
 
 /** Moves the paper forward so a label's top can be lined up with the print head. */
 export async function feedPaper(printer: string, mm: number): Promise<void> {
-  await sendBytes(printer, buildFeedJob(mm), 'KITOMANGA paper feed')
+  await sendBytes(printer, buildFeedJob(mm), 'TWIGA STAR CARGO paper feed')
 }
 
 /**
@@ -115,7 +115,7 @@ export async function printStickers(entries: StickerEntry[], settings: CompanySe
       const { bitmap } = await itemStickerBitmap(entry, roll, settings)
       for (let copy = 0; copy < Math.max(1, entry.copies ?? 1); copy++) labels.push(bitmap)
     }
-    await send(printer, labels, roll.gap, 'KITOMANGA item stickers')
+    await send(printer, labels, roll.gap, 'TWIGA STAR CARGO item stickers')
     return true
   } catch (error) {
     toast.error(`Could not print to ${printer}: ${errorText(error)}`)
@@ -133,7 +133,7 @@ export async function printShippingLabelAuto(shipment: Shipment, customer: Custo
   try {
     const roll = rollOf(settings)
     const { bitmap } = await shippingLabelBitmap(shipment, customer, roll, settings)
-    await send(printer, [bitmap], roll.gap, `KITOMANGA label ${shipment.trackingNumber}`)
+    await send(printer, [bitmap], roll.gap, `TWIGA STAR CARGO label ${shipment.trackingNumber}`)
     return 'direct'
   } catch (error) {
     toast.error(`Could not print to ${printer}: ${errorText(error)}`)
@@ -158,5 +158,5 @@ export async function printTestLabel(printer: string, settings: CompanySettings,
     copies: 1,
   }
   const { bitmap } = await itemStickerBitmap(entry, roll, settings)
-  await send(printer, [bitmap], roll.gap, 'KITOMANGA test label', alignment)
+  await send(printer, [bitmap], roll.gap, 'TWIGA STAR CARGO test label', alignment)
 }
