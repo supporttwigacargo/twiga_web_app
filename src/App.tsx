@@ -33,6 +33,7 @@ const Settings = lazy(() => import('./screens/Settings'))
 const AgentConnections = lazy(() => import('./screens/AgentConnections'))
 const StaffRoles = lazy(() => import('./screens/StaffRoles'))
 const FinancialReports = lazy(() => import('./screens/FinancialReports'))
+const CustomerReviews = lazy(() => import('./screens/CustomerReviews'))
 
 function FolderOpenIcon() {
   return <svg className="size-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 19a2 2 0 01-2-2V7a2 2 0 012-2h4l2 2h4a2 2 0 012 2v1M5 19h14a2 2 0 002-2v-5a2 2 0 00-2-2H9a2 2 0 00-2 2v5a2 2 0 01-2 2z" /></svg>
@@ -55,6 +56,7 @@ export type Screen =
   | 'staff'
   | 'settings'
   | 'agents'
+  | 'reviews'
 
 const NAV_ITEMS = [
   { id: 'dashboard', label: 'Dashboard', icon: GridIcon, screen: 'dashboard' as Screen, permission: 'dashboard.view' as PermissionCode },
@@ -64,6 +66,7 @@ const NAV_ITEMS = [
   { id: 'scan-item', label: 'Scan Item', icon: QrScanIcon, screen: 'scan-item' as Screen, permission: 'packing.view' as PermissionCode },
   { id: 'storage', label: 'Storage', icon: WarehouseIcon, screen: 'storage' as Screen, permission: 'packing.view' as PermissionCode },
   { id: 'payments', label: 'Payments', icon: ReceiptIcon, screen: 'payments' as Screen, permission: 'payments.view' as PermissionCode },
+  { id: 'reviews', label: 'Customer Reviews', icon: StarIcon, screen: 'reviews' as Screen, permission: 'dashboard.view' as PermissionCode },
   { id: 'divider1', label: '', icon: null, screen: null as unknown as Screen },
   { id: 'expenses', label: 'Expenses', icon: WalletIcon, screen: 'expenses' as Screen, permission: 'expenses.view' as PermissionCode },
   { id: 'reports', label: 'Financial Reports', icon: ChartIcon, screen: 'reports' as Screen, permission: 'reports.view' as PermissionCode },
@@ -88,6 +91,7 @@ const SCREEN_PERMISSIONS: Partial<Record<Screen, PermissionCode>> = {
   staff: 'staff.view',
   settings: 'settings.view',
   agents: 'payments.view',
+  reviews: 'dashboard.view',
 }
 
 const SCREEN_TITLES: Partial<Record<Screen, { title: string; eyebrow: string }>> = {
@@ -106,6 +110,7 @@ const SCREEN_TITLES: Partial<Record<Screen, { title: string; eyebrow: string }>>
   staff: { title: 'Staff Management', eyebrow: 'Team access' },
   settings: { title: 'Company Settings', eyebrow: 'Configuration' },
   agents: { title: 'Agents & Approvals', eyebrow: 'n8n connections' },
+  reviews: { title: 'Customer Reviews', eyebrow: 'Website feedback' },
 }
 
 export default function App() {
@@ -339,7 +344,8 @@ export default function App() {
           {screen === 'settings' && <Settings onNavigate={navigate} />}
           {screen === 'agents' && <AgentConnections />}
           {screen === 'staff' && <StaffRoles onNavigate={navigate} />}
-          {screen === 'reports' && <FinancialReports />}</>}
+          {screen === 'reports' && <FinancialReports />}
+          {screen === 'reviews' && <CustomerReviews />}</>}
           </Suspense>
         </main>
       </div>
@@ -409,6 +415,9 @@ function ChartIcon({ className }: { className?: string }) {
 }
 function ShieldIcon() {
   return <svg className="size-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" /></svg>
+}
+function StarIcon() {
+  return <svg className="size-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11.48 3.5a.56.56 0 011.04 0l2.13 5.11 5.52.44c.5.04.7.66.32.99l-4.2 3.6 1.28 5.38a.56.56 0 01-.84.61L12 16.77l-4.73 2.86a.56.56 0 01-.84-.61l1.28-5.38-4.2-3.6a.56.56 0 01.32-.99l5.52-.44 2.13-5.11z" /></svg>
 }
 function CogIcon() {
   return <svg className="size-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" /><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" /></svg>
