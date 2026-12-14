@@ -56,7 +56,7 @@ export function Header() {
           </span>
         </Link>
 
-        <nav className="hidden items-center gap-1 lg:flex">
+        <nav className="hidden items-center gap-1 xl:flex">
           {navItems.map((item) => {
             const active = pathname === item.href;
             return (
@@ -65,7 +65,7 @@ export function Header() {
                 href={item.href}
                 aria-current={active ? "page" : undefined}
                 className={cn(
-                  "relative rounded-full px-3 py-2 text-sm font-bold transition-colors duration-200",
+                  "relative whitespace-nowrap rounded-full px-3 py-2 text-sm font-bold transition-colors duration-200",
                   active ? "text-white" : "nav-underline text-[#5A6478] hover:text-brand-primary dark:text-slate-200",
                 )}
               >
@@ -82,16 +82,16 @@ export function Header() {
           })}
         </nav>
 
-        <div className="hidden items-center gap-3 lg:flex">
+        <div className="hidden items-center gap-3 xl:flex">
           <LanguageSwitcher />
           <LinkButton href="/contact">{labels.requestQuote}</LinkButton>
         </div>
 
-        <div className="flex items-center gap-2 lg:hidden">
+        <div className="flex items-center gap-2 xl:hidden">
         <LanguageSwitcher />
         <button
           type="button"
-          className="grid h-11 w-11 place-items-center rounded-lg border border-slate-200 lg:hidden dark:border-slate-700"
+          className="grid h-11 w-11 place-items-center rounded-lg border border-slate-200 xl:hidden dark:border-slate-700"
           onClick={() => setOpen(!open)}
           aria-label={open ? labels.closeMenu : labels.openMenu}
           aria-expanded={open}
@@ -108,7 +108,7 @@ export function Header() {
             animate={{ height: "auto", opacity: 1 }}
             exit={{ height: 0, opacity: 0 }}
             transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
-            className="overflow-hidden border-t border-slate-200 bg-white lg:hidden dark:border-slate-800 dark:bg-slate-950"
+            className="overflow-hidden border-t border-slate-200 bg-white xl:hidden dark:border-slate-800 dark:bg-slate-950"
           >
             <nav className="container-px grid gap-1 py-4">
               {navItems.map((item, index) => (

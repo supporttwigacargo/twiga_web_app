@@ -1,6 +1,7 @@
 "use client";
 
-import { features, services, stats, testimonials } from "@/lib/data";
+import { features, services, stats } from "@/lib/data";
+import { HomeReviews } from "@/components/reviews/home-reviews";
 import { ArrowRight, CheckCircle2, PackageCheck, Pause, Plane, Play, Route, Ship, TimerReset, Warehouse } from "lucide-react";
 import { animate, motion, useInView, useReducedMotion } from "framer-motion";
 import { useEffect, useRef, useState } from "react";
@@ -393,18 +394,7 @@ export function HomeContent() {
 
       <section className="container-px py-20">
         <div className="grid gap-12 lg:grid-cols-[1fr_0.9fr]">
-          <div>
-            <SectionHeader className="mx-0 text-left" title={t.testimonialsTitle} text={t.testimonialsText} />
-            <div className="mt-8 grid gap-5">
-              {testimonials.map((person, index) => ({ ...person, ...all.testimonials[index] })).map((item) => (
-                <Card className="border-l-4 border-l-brand-secondary p-6 transition duration-300 hover:-translate-y-0.5 hover:shadow-lift" key={item.name}>
-                  <p className="text-lg leading-8 text-slate-700 dark:text-slate-200">"{item.quote}"</p>
-                  <p className="mt-4 font-black text-brand-primary dark:text-white">{item.name}</p>
-                  <p className="text-sm text-slate-500">{item.role}</p>
-                </Card>
-              ))}
-            </div>
-          </div>
+          <HomeReviews />
           <div>
             <SectionHeader className="mx-0 text-left" title={t.newsTitle} text={t.newsText} />
             <div className="mt-8 grid gap-5">

@@ -22,6 +22,7 @@ export const navItems = [
   { href: "/pricing", label: "Pricing" },
   { href: "/contact", label: "Contact" },
   { href: "/shop", label: "Shop With Us" },
+  { href: "/reviews", label: "Reviews" },
 ];
 
 export const features = [
