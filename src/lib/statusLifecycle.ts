@@ -13,14 +13,11 @@ export function isCorrection(current: ShipmentStatus, requested: ShipmentStatus)
 export function validateStatusTransition(
   current: ShipmentStatus,
   input: StatusTransitionInput,
-  role: UserRole | 'Operations Staff',
+  _role?: UserRole | 'Operations Staff',
 ): string[] {
   const errors: string[] = []
   if (input.status === current) errors.push('Choose a different status.')
   const correction = isCorrection(current, input.status)
-  if (correction && !['Admin', 'Manager'].includes(role)) {
-    errors.push('Only an Admin or Manager can skip or reverse lifecycle stages.')
-  }
   if (correction && !input.correctionReason?.trim()) {
     errors.push('Reason for status correction is required.')
   }

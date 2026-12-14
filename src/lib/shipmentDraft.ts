@@ -123,6 +123,13 @@ export function parseDraftForm(raw: unknown, fallbackRequestId: string): Shipmen
       quantity: Number.isFinite(Number(item.quantity)) ? Number(item.quantity) : 1,
       unit: UNITS.includes(item.unit as ShipmentItemUnit) ? item.unit as ShipmentItemUnit : 'PCS',
       sortOrder: index,
+      ...(item.chargeBasis === 'PER_ITEM'
+        ? {
+          chargeBasis: 'PER_ITEM' as const,
+          unitPrice: Number.isFinite(Number(item.unitPrice ?? item.unitPriceUsd)) ? Number(item.unitPrice ?? item.unitPriceUsd) : 0,
+          priceCurrency: (['USD', 'TZS', 'AED'] as const).find(code => code === item.priceCurrency) ?? 'USD' as const,
+        }
+        : {}),
     }))
     : base.items
   return {

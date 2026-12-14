@@ -4,12 +4,13 @@ import type { Screen } from '../App'
 import { useAppStore } from '../store/useAppStore'
 import { canAccess, useAuthStore } from '../store/useAuthStore'
 import { useRatesStore } from '../store/useRatesStore'
-import type { CompanyBranch, CompanySettings, ExchangeRateSource, ItemStickerSize, ShipmentType } from '../types'
+import type { CompanyBranch, CompanySettings, ExchangeRateSource, ItemStickerSize, ShipmentType, ShippingLabelSize } from '../types'
 import { DEFAULT_SETTINGS, paymentMethodOptions } from '../types'
 import { hasPermission } from '../lib/permissions'
 import { normalizeDocumentPrefix, previewDatedNumber, previewRunningNumber } from '../lib/autoNumber'
 import { companyLogoUrl } from '../lib/companyBranding'
 import PageHeader from '../components/PageHeader'
+import { canPrintDirect, feedPaper, getDirectPrinter, getLabelAlignment, listPrinters, printTestLabel, realignFeedMm, setDirectPrinter, setLabelAlignment, type LabelAlignment } from '../lib/directPrint'
 
 type SettingsTab = 'company' | 'branding' | 'documents' | 'shipping' | 'exchange' | 'printing'
 
@@ -49,6 +50,9 @@ export default function Settings({ onNavigate }: Props) {
       if (!/^#[0-9a-f]{6}$/i.test(cleaned[key])) { toast.error('Brand colours must be 6-digit hex values such as #223A72.'); return }
     }
     if (!cleaned.companyName.trim()) { toast.error('Company name is required.'); return }
+    if (!(cleaned.labelWidthMm >= 30 && cleaned.labelWidthMm <= 120 && cleaned.labelHeightMm >= 20 && cleaned.labelHeightMm <= 160 && cleaned.labelGapMm >= 0 && cleaned.labelGapMm <= 10)) {
+      toast.error('Label roll size must be 30-120mm wide, 20-160mm high, with a 0-10mm gap.'); return
+    }
     cleaned.paymentMethods = cleaned.paymentMethods.map(method => method.trim()).filter(Boolean)
     cleaned.branches = cleaned.branches.filter(branch => branch.name.trim())
     setSaving(true)
@@ -205,12 +209,28 @@ export default function Settings({ onNavigate }: Props) {
                     <option value="50x30">50mm x 30mm</option>
                     <option value="60x40">60mm x 40mm</option>
                     <option value="100x50">100mm x 50mm</option>
+                    <option value="roll">Label roll ({form.labelWidthMm}mm x {form.labelHeightMm}mm)</option>
                   </select>
                 </Field>
                 <p className="mt-2 text-xs text-slate-500">Used by Print Sticker and Print All Item Stickers. Labels print in black and white with minimal margins.</p>
+                <div className="mt-4">
+                  <Field label="Shipping Label Size">
+                    <select value={form.shippingLabelSize} onChange={event => setForm(current => ({ ...current, shippingLabelSize: event.target.value as ShippingLabelSize }))} className="form-input">
+                      <option value="152x101">152mm x 101mm (4 x 6 in)</option>
+                      <option value="roll">Label roll ({form.labelWidthMm}mm x {form.labelHeightMm}mm)</option>
+                    </select>
+                  </Field>
+                </div>
+                <div className="mt-4 grid grid-cols-3 gap-3">
+                  <Field label="Label width (mm)"><input type="number" min={30} max={120} step={0.5} value={form.labelWidthMm} onChange={event => setForm(current => ({ ...current, labelWidthMm: Number(event.target.value) }))} className="form-input" /></Field>
+                  <Field label="Label height (mm)"><input type="number" min={20} max={160} step={0.5} value={form.labelHeightMm} onChange={event => setForm(current => ({ ...current, labelHeightMm: Number(event.target.value) }))} className="form-input" /></Field>
+                  <Field label="Gap between labels (mm)"><input type="number" min={0} max={10} step={0.5} value={form.labelGapMm} onChange={event => setForm(current => ({ ...current, labelGapMm: Number(event.target.value) }))} className="form-input" /></Field>
+                </div>
+                <p className="mt-2 text-xs text-slate-500">Measure one label on the roll with a ruler. Receipt-style thermal printers cannot see the gap, so each printed page is label height plus gap. In the print dialog choose Actual size (100%), not Fit to page.</p>
                 <div className="mt-4"><SaveBar canEdit={canEdit} saving={saving} onSave={saveCompany} label="Save Printing Settings" /></div>
               </div>
             </SettingsCard>
+            <DirectPrintCard settings={form} />
           </div>
         )}
       </div>
@@ -229,6 +249,92 @@ function readLogo(file: File, onLoaded: (dataUrl: string) => void) {
   reader.onload = () => { if (typeof reader.result === 'string') onLoaded(reader.result) }
   reader.onerror = () => toast.error('The logo could not be read.')
   reader.readAsDataURL(file)
+}
+
+function DirectPrintCard({ settings }: { settings: CompanySettings }) {
+  const available = canPrintDirect()
+  const [printers, setPrinters] = useState<string[]>([])
+  const [printer, setPrinter] = useState(() => getDirectPrinter() ?? '')
+  const [busy, setBusy] = useState(false)
+  const [alignment, setAlignment] = useState<LabelAlignment>(() => getLabelAlignment())
+  const [startedLow, setStartedLow] = useState(0)
+
+  function updateAlignment(next: LabelAlignment) {
+    setAlignment(next)
+    setLabelAlignment(next)
+  }
+
+  async function feed(mm: number) {
+    if (!printer) { toast.error('Choose the label printer first.'); return }
+    setBusy(true)
+    try { await feedPaper(printer, mm) }
+    catch (error) { toast.error(`Feed failed: ${error instanceof Error ? error.message : String(error)}`) }
+    finally { setBusy(false) }
+  }
+
+  async function refresh() {
+    try { setPrinters(await listPrinters()) }
+    catch (error) { toast.error(error instanceof Error ? error.message : String(error)) }
+  }
+  useEffect(() => { if (available) void refresh() }, [available])
+
+  function choose(name: string) {
+    setPrinter(name)
+    setDirectPrinter(name || null)
+    toast.success(name ? `Labels will print straight to ${name} on this computer.` : 'Labels will use the print dialog on this computer.')
+  }
+
+  async function test() {
+    if (!printer) { toast.error('Choose the label printer first.'); return }
+    setBusy(true)
+    try { await printTestLabel(printer, settings, alignment); toast.success('Test label sent.') }
+    catch (error) { toast.error(`Test print failed: ${error instanceof Error ? error.message : String(error)}`) }
+    finally { setBusy(false) }
+  }
+
+  return (
+    <SettingsCard title="Direct Label Printing (this computer)">
+      {!available ? (
+        <p className="text-sm text-slate-500">Available in the TWIGA STAR CARGO Windows app (version 1.0.2 or newer). Labels then print straight to the thermal printer at the label roll size above, without the print dialog. In a web browser, labels use the print dialog.</p>
+      ) : (
+        <div className="max-w-xl space-y-3">
+          <Field label="Label printer">
+            <div className="flex gap-2">
+              <select value={printer} onChange={event => choose(event.target.value)} className="form-input">
+                <option value="">Off - use the print dialog</option>
+                {printer && !printers.includes(printer) && <option value={printer}>{printer} (not found)</option>}
+                {printers.map(name => <option key={name} value={name}>{name}</option>)}
+              </select>
+              <button type="button" onClick={() => void refresh()} className="secondary-button whitespace-nowrap">Refresh</button>
+            </div>
+          </Field>
+          <div className="rounded-lg border border-slate-200 p-3 space-y-3">
+            <p className="text-sm font-semibold text-slate-700">Line labels up with the paper</p>
+            <ol className="list-decimal pl-5 text-xs text-slate-600 space-y-1">
+              <li>Print a test label (below).</li>
+              <li>If it does not start at the top of a label, measure how many mm below the top it started, enter it here and press <strong>Re-align</strong>. The paper moves on to the top of the next label once; every print after that ends exactly one label further on.</li>
+              <li>Peel printed labels off the backing instead of tearing the roll: tearing pulls the paper and the labels go out of line again (then re-align).</li>
+              <li>If prints creep up or down over several labels, change the gap above by 0.5mm and save.</li>
+            </ol>
+            <div className="flex flex-wrap items-end gap-2">
+              <Field label="Print started this many mm low">
+                <input type="number" min={0} max={settings.labelHeightMm + settings.labelGapMm} step={0.5} value={startedLow} onChange={event => setStartedLow(Math.max(0, Number(event.target.value) || 0))} className="form-input w-32" />
+              </Field>
+              <button type="button" disabled={!printer || busy || startedLow <= 0} onClick={() => void feed(realignFeedMm(startedLow, settings))} className="secondary-button disabled:opacity-50">Re-align</button>
+              <button type="button" disabled={!printer || busy} onClick={() => void feed(1)} className="secondary-button disabled:opacity-50">Feed 1mm</button>
+              <button type="button" disabled={!printer || busy} onClick={() => void feed(settings.labelHeightMm + settings.labelGapMm)} className="secondary-button disabled:opacity-50">Feed 1 label</button>
+            </div>
+            <label className="flex items-start gap-2 text-xs text-slate-600">
+              <input type="checkbox" checked={alignment.gapSensor} onChange={event => updateAlignment({ ...alignment, gapSensor: event.target.checked })} className="mt-0.5" />
+              <span>Use the printer's label-gap sensor (the printer finds the next label by itself, so labels stay in line even after tearing). Not every printer supports it: try it with two test labels and switch it off if the paper does not stop at the next label.</span>
+            </label>
+          </div>
+          <button type="button" disabled={!printer || busy} onClick={() => void test()} className="primary-button disabled:opacity-50">{busy ? 'Printing...' : 'Print test label'}</button>
+          <p className="text-xs text-slate-500">Saved on this computer only. Item stickers and shipping labels then print at {settings.labelWidthMm} x {settings.labelHeightMm}mm with a {settings.labelGapMm}mm gap. If labels creep up or down over several prints, adjust the gap above by 0.5mm and save.</p>
+        </div>
+      )}
+    </SettingsCard>
+  )
 }
 
 function SaveBar({ canEdit, saving, onSave, label }: { canEdit: boolean; saving: boolean; onSave: () => void; label: string }) {

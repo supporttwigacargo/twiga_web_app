@@ -4,7 +4,7 @@ import type {
   Customer, Shipment, PackingList, PaymentRecord, PaymentRefund,
   Expense, CompanySettings, ShipmentStatus, StatusEvent,
   PackingBox, PackingAllocation, StatusTransitionInput,
-  InventoryFilters, InventoryRow, InventoryItemDetail,
+  InventoryFilters, InventoryRow, InventoryItemDetail, InventoryLocationSummary,
   CargoExtraCharge, CargoExtraChargeInput, CreatePaymentInput,
 } from '../types'
 import { DEFAULT_SETTINGS } from '../types'
@@ -60,6 +60,11 @@ function mapShipment(r: any): Shipment {
       sortOrder: item.sort_order,
       qrToken: item.qr_token ?? undefined,
       qrCreatedAt: item.qr_created_at ?? undefined,
+      chargeBasis: item.charge_basis === 'PER_ITEM' ? 'PER_ITEM' : 'MEASUREMENT',
+      unitPriceUsd: item.unit_price_usd == null ? undefined : Number(item.unit_price_usd),
+      unitPrice: item.unit_price == null ? (item.unit_price_usd == null ? undefined : Number(item.unit_price_usd)) : Number(item.unit_price),
+      priceCurrency: item.price_currency ?? 'USD',
+      lineAmountUsd: item.line_amount_usd == null ? undefined : Number(item.line_amount_usd),
     })),
     weightKg: Number(r.weight_kg), volumeCbm: Number(r.volume_cbm), pcs: r.pcs,
     shippingRate: r.shipping_rate, baseRate: Number(r.base_rate), otherCharges: Number(r.other_charges),
@@ -77,6 +82,7 @@ function mapShipment(r: any): Shipment {
     overrideTimestamp: r.override_timestamp ?? undefined,
     baseCurrency: 'USD',
     baseAmountUsd: r.base_amount_usd == null ? undefined : Number(r.base_amount_usd),
+    perItemAmountUsd: Number(r.per_item_amount_usd ?? 0),
     usdToTzsRateUsed: r.usd_to_tzs_rate_used == null ? undefined : Number(r.usd_to_tzs_rate_used),
     usdToAedRateUsed: r.usd_to_aed_rate_used == null ? undefined : Number(r.usd_to_aed_rate_used),
     selectedExchangeRate: r.selected_exchange_rate == null ? undefined : Number(r.selected_exchange_rate),
@@ -212,6 +218,10 @@ function mapSettings(r: any): CompanySettings {
     businessType: r.business_type, defaultCurrency: r.default_currency,
     exchangeRatePolicy: r.exchange_rate_policy ?? 'REQUIRE_TODAY',
     defaultItemStickerSize: r.default_item_sticker_size ?? '60x40',
+    shippingLabelSize: r.shipping_label_size ?? '152x101',
+    labelWidthMm: Number(r.label_width_mm ?? 80),
+    labelHeightMm: Number(r.label_height_mm ?? 50),
+    labelGapMm: Number(r.label_gap_mm ?? 3),
     defaultOrigin: r.default_origin, defaultDestinationCountry: r.default_destination_country,
     supportedDestinationCities: r.supported_destination_cities ?? [],
     address: r.address, phone: r.phone, whatsapp: r.whatsapp ?? '', email: r.email, website: r.website,
@@ -336,6 +346,7 @@ interface AppState {
   // just calls these on demand rather than the browser holding a second,
   // possibly-stale copy of the whole inventory.
   searchInventory: (filters: InventoryFilters, limit: number, offset: number) => Promise<{ rows: InventoryRow[]; totalCount: number }>
+  getInventoryLocationSummary: () => Promise<InventoryLocationSummary[]>
   recordItemReturn: (shipmentItemId: string, quantity: number, reason?: string) => Promise<void>
   getInventoryItemDetail: (shipmentItemId: string) => Promise<InventoryItemDetail>
 
@@ -504,6 +515,8 @@ export const useAppStore = create<AppState>()((set, get) => ({
           quantity: item.quantity,
           unit: item.unit,
           sortOrder: item.sortOrder,
+          chargeBasis: item.chargeBasis === 'PER_ITEM' ? 'PER_ITEM' : 'MEASUREMENT',
+          ...(item.chargeBasis === 'PER_ITEM' ? { unitPrice: item.unitPrice, priceCurrency: item.priceCurrency ?? 'USD' } : {}),
         })),
         p_finalize_invoice: Boolean(data.invoiceFinalizedAt),
       })
@@ -1016,6 +1029,7 @@ export const useAppStore = create<AppState>()((set, get) => ({
       p_returned_only: filters.returnedOnly ?? false,
       p_limit: limit,
       p_offset: offset,
+      p_location: filters.location || null,
     })) as any[]
     const totalCount = rows.length > 0 ? Number(rows[0].total_count) : 0
     return {
@@ -1029,6 +1043,9 @@ export const useAppStore = create<AppState>()((set, get) => ({
         dispatchedQuantity: Number(r.dispatched_quantity),
         returnedQuantity: Number(r.returned_quantity),
         storageQuantity: Number(r.storage_quantity),
+        dubaiQuantity: Number(r.dubai_quantity),
+        inTransitQuantity: Number(r.in_transit_quantity),
+        darQuantity: Number(r.dar_quantity),
         shipmentId: r.shipment_id,
         trackingNumber: r.tracking_number,
         shipmentStatus: r.shipment_status,
@@ -1038,6 +1055,16 @@ export const useAppStore = create<AppState>()((set, get) => ({
       })),
       totalCount,
     }
+  },
+
+  getInventoryLocationSummary: async () => {
+    const rows = throwIfError(await supabase.rpc('inventory_location_summary')) as any[]
+    return rows.map((r): InventoryLocationSummary => ({
+      location: r.location,
+      shipmentCount: Number(r.shipment_count),
+      itemCount: Number(r.item_count),
+      quantity: Number(r.quantity),
+    }))
   },
 
   recordItemReturn: async (shipmentItemId, quantity, reason) => {
@@ -1146,6 +1173,10 @@ export const useAppStore = create<AppState>()((set, get) => ({
     if (data.defaultCurrency !== undefined) patch.default_currency = data.defaultCurrency
     if (data.exchangeRatePolicy !== undefined) patch.exchange_rate_policy = data.exchangeRatePolicy
     if (data.defaultItemStickerSize !== undefined) patch.default_item_sticker_size = data.defaultItemStickerSize
+    if (data.shippingLabelSize !== undefined) patch.shipping_label_size = data.shippingLabelSize
+    if (data.labelWidthMm !== undefined) patch.label_width_mm = data.labelWidthMm
+    if (data.labelHeightMm !== undefined) patch.label_height_mm = data.labelHeightMm
+    if (data.labelGapMm !== undefined) patch.label_gap_mm = data.labelGapMm
     if (data.defaultOrigin !== undefined) patch.default_origin = data.defaultOrigin
     if (data.defaultDestinationCountry !== undefined) patch.default_destination_country = data.defaultDestinationCountry
     if (data.supportedDestinationCities !== undefined) patch.supported_destination_cities = data.supportedDestinationCities

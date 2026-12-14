@@ -3,7 +3,8 @@ import { QRCodeSVG } from 'qrcode.react'
 import toast from 'react-hot-toast'
 import type { Screen } from '../App'
 import Modal from '../components/Modal'
-import { itemQrUrl, printItemStickers } from '../lib/itemStickers'
+import { itemQrUrl } from '../lib/itemStickers'
+import { printStickers } from '../lib/directPrint'
 import { allocatedQuantity, availableQuantity, findItemContext, formatPackingQuantity } from '../lib/packing'
 import { useAppStore } from '../store/useAppStore'
 
@@ -40,9 +41,9 @@ export default function ItemDetails({ itemCode, onNavigate }: Props) {
       .sort((a, b) => a.list.listId.localeCompare(b.list.listId) || a.box.boxNumber - b.box.boxNumber)
   }, [item.id, packingAllocations, packingLists, packingBoxes])
 
-  function printSticker() {
-    const opened = printItemStickers([{ item, shipment, customer, copies }], settings)
-    opened ? toast.success(`${copies} sticker${copies === 1 ? '' : 's'} prepared.`) : toast.error('The print window was blocked. Allow pop-ups and try again.')
+  async function printSticker() {
+    const opened = await printStickers([{ item, shipment, customer, copies }], settings)
+    opened ? toast.success(`${copies} sticker${copies === 1 ? '' : 's'} prepared.`) : toast.error('Stickers could not be printed. Try again.')
   }
 
   async function addToBox() {

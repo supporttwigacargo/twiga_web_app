@@ -13,10 +13,13 @@ export type PaymentStatus = 'Unpaid' | 'Partially Paid' | 'Paid'
 export type Currency = 'TZS' | 'USD' | 'AED'
 export type ShipmentType = 'Air Cargo' | 'Sea Cargo'
 export type PricingUnit = 'KG' | 'CBM'
+/** MEASUREMENT: covered by the shipment's weight/CBM rate. PER_ITEM: quantity x price per piece (e.g. phones). */
+export type ItemChargeBasis = 'MEASUREMENT' | 'PER_ITEM'
 export type ShipmentItemUnit = 'PCS' | 'BOX' | 'CARTON' | 'BAG' | 'SET' | 'PALLET' | 'UNIT' | 'OTHER'
 export type ExchangeRatePolicy = 'REQUIRE_TODAY' | 'LATEST_APPROVED'
 export type ExchangeRateSource = 'MANUAL' | 'API' | 'OVERRIDE'
-export type ItemStickerSize = '50x30' | '60x40' | '100x50'
+export type ItemStickerSize = '50x30' | '60x40' | '100x50' | 'roll'
+export type ShippingLabelSize = '152x101' | 'roll'
 export type CargoCategory =
   | 'General Cargo' | 'Electronics' | 'Household Items'
   | 'Documents' | 'Commercial Goods' | 'Fragile Items'
@@ -166,6 +169,16 @@ export interface ShipmentItem {
   sortOrder: number
   qrToken?: string
   qrCreatedAt?: string
+  /** Defaults to MEASUREMENT. */
+  chargeBasis?: ItemChargeBasis
+  /** Price per piece as entered, in priceCurrency (PER_ITEM only). */
+  unitPrice?: number
+  /** Currency of unitPrice: USD, AED or TZS. Defaults to USD. */
+  priceCurrency?: Currency
+  /** unitPrice converted to USD with the shipment's exchange rate. */
+  unitPriceUsd?: number
+  /** quantity x unitPriceUsd, computed by the database. */
+  lineAmountUsd?: number
 }
 
 export interface ShippingRate {
@@ -232,6 +245,8 @@ export interface Shipment {
   overrideTimestamp?: string
   baseCurrency: 'USD'
   baseAmountUsd?: number
+  /** Sum of the per-piece item charges inside baseAmountUsd. */
+  perItemAmountUsd?: number
   usdToTzsRateUsed?: number
   usdToAedRateUsed?: number
   selectedExchangeRate?: number
@@ -460,6 +475,10 @@ export interface CompanySettings {
   defaultCurrency: Currency
   exchangeRatePolicy: ExchangeRatePolicy
   defaultItemStickerSize: ItemStickerSize
+  shippingLabelSize: ShippingLabelSize
+  labelWidthMm: number
+  labelHeightMm: number
+  labelGapMm: number
   defaultOrigin: string
   defaultDestinationCountry: string
   supportedDestinationCities: string[]
@@ -521,6 +540,10 @@ export const DEFAULT_SETTINGS: CompanySettings = {
   defaultCurrency: 'TZS',
   exchangeRatePolicy: 'REQUIRE_TODAY',
   defaultItemStickerSize: '60x40',
+  shippingLabelSize: '152x101',
+  labelWidthMm: 80,
+  labelHeightMm: 50,
+  labelGapMm: 3,
   defaultOrigin: 'Dubai, UAE',
   defaultDestinationCountry: 'Tanzania',
   supportedDestinationCities: [
@@ -629,6 +652,9 @@ export interface InventoryRow {
   dispatchedQuantity: number
   returnedQuantity: number
   storageQuantity: number
+  dubaiQuantity: number
+  inTransitQuantity: number
+  darQuantity: number
   shipmentId: string
   trackingNumber: string
   shipmentStatus: ShipmentStatus
@@ -637,12 +663,22 @@ export interface InventoryRow {
   lastUpdated?: string
 }
 
+export type InventoryLocation = 'DUBAI' | 'IN_TRANSIT' | 'DAR'
+
+export interface InventoryLocationSummary {
+  location: InventoryLocation
+  shipmentCount: number
+  itemCount: number
+  quantity: number
+}
+
 export interface InventoryFilters {
   search?: string
   customerId?: string
   trackingNumber?: string
   packingStatus?: InventoryPackingStatus
   returnedOnly?: boolean
+  location?: InventoryLocation
 }
 
 export interface InventoryBoxEntry {

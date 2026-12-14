@@ -1,3 +1,4 @@
+import { itemLineInCurrency } from '../lib/pricing'
 import { useRef, useState } from 'react'
 import { useAppStore } from '../store/useAppStore'
 import { useAuthStore, canAccess } from '../store/useAuthStore'
@@ -7,15 +8,16 @@ import { StatusBadge, PaymentBadge } from '../components/StatusBadge'
 import Modal from '../components/Modal'
 import ConfirmDialog from '../components/ConfirmDialog'
 import EditShipmentModal from '../components/EditShipmentModal'
+import ShipmentChangeHistory from '../components/ShipmentChangeHistory'
 import { QRCodeSVG } from 'qrcode.react'
-import { generateInvoicePDF, printShippingLabel, printPaymentReceipt, printShipmentReceipt } from '../lib/pdf'
-import { itemQrUrl, printItemStickers } from '../lib/itemStickers'
+import { generateInvoicePDF, printPaymentReceipt, printShipmentReceipt } from '../lib/pdf'
+import { itemQrUrl } from '../lib/itemStickers'
+import { printShippingLabelAuto, printStickers } from '../lib/directPrint'
 import { allocatedQuantity, availableQuantity, formatPackingQuantity, shipmentPackingSummary } from '../lib/packing'
 import toast from 'react-hot-toast'
 import type { Screen } from '../App'
 import { isCorrection, nextShipmentStatus, timelineState, validateStatusTransition } from '../lib/statusLifecycle'
 import { shipmentFinancialSummary } from '../lib/accounting'
-import { hasPermission } from '../lib/permissions'
 
 interface Props { shipmentId: string; onNavigate: (s: Screen, id?: string) => void }
 
@@ -113,10 +115,9 @@ function ShipmentDetailContent({ shipmentId, onNavigate, shipment }: Props & { s
   const paidPct = invoiceTotal > 0 ? Math.min(100, Math.round((shipment.amountPaid / invoiceTotal) * 100)) : 0
   const packingSummary = shipmentPackingSummary(shipment.items, packingAllocations, packingLists)
   const nextStatus = nextShipmentStatus(shipment.status)
-  const canCorrect = currentUser?.role === 'Admin' || currentUser?.role === 'Manager'
-  const availableTransitions = canCorrect
-    ? STATUS_ORDER.filter(status => status !== shipment.status)
-    : nextStatus ? [nextStatus] : []
+  // Every staff member can move a shipment to any status; skipping or going
+  // back needs a reason, and Change History records who did it.
+  const availableTransitions = STATUS_ORDER.filter(status => status !== shipment.status)
 
   function openPaymentModal() {
     setPaymentAttemptKey(crypto.randomUUID())
@@ -388,17 +389,21 @@ function ShipmentDetailContent({ shipmentId, onNavigate, shipment }: Props & { s
     }
   }
 
-  async function handlePrintLabel() { await printShippingLabel(shipment, customer, settings); toast.success('Label generated!') }
-  async function handlePrintReceipt() { await printShipmentReceipt(shipment, customer, shipmentPayments, settings, shipmentExtraCharges); toast.success('Receipt generated!') }
-  function handlePrintAllItemStickers() {
-    const opened = printItemStickers(shipment.items.map(item => ({ item, shipment, customer, copies: 1 })), settings)
-    opened ? toast.success(`${shipment.items.length} item stickers prepared.`) : toast.error('The print window was blocked. Allow pop-ups and try again.')
+  async function handlePrintLabel() {
+    const result = await printShippingLabelAuto(shipment, customer, settings)
+    if (result === 'direct') toast.success('Label sent to the printer.')
+    else if (result === 'pdf') toast.success('Label generated!')
   }
-  function handlePrintItemSticker(itemCode: string, copies = 1) {
+  async function handlePrintReceipt() { await printShipmentReceipt(shipment, customer, shipmentPayments, settings, shipmentExtraCharges); toast.success('Receipt generated!') }
+  async function handlePrintAllItemStickers() {
+    const opened = await printStickers(shipment.items.map(item => ({ item, shipment, customer, copies: 1 })), settings)
+    opened ? toast.success(`${shipment.items.length} item stickers prepared.`) : toast.error('Stickers could not be printed. Try again.')
+  }
+  async function handlePrintItemSticker(itemCode: string, copies = 1) {
     const item = shipment.items.find(candidate => candidate.itemCode === itemCode)
     if (!item) return
-    const opened = printItemStickers([{ item, shipment, customer, copies }], settings)
-    opened ? toast.success(`${copies} sticker${copies === 1 ? '' : 's'} prepared.`) : toast.error('The print window was blocked. Allow pop-ups and try again.')
+    const opened = await printStickers([{ item, shipment, customer, copies }], settings)
+    opened ? toast.success(`${copies} sticker${copies === 1 ? '' : 's'} prepared.`) : toast.error('Stickers could not be printed. Try again.')
   }
 
   return (
@@ -414,7 +419,7 @@ function ShipmentDetailContent({ shipmentId, onNavigate, shipment }: Props & { s
           {shipment.voidedAt && <span className="inline-flex rounded-full bg-slate-800 px-2.5 py-1 text-xs font-bold text-white ring-1 ring-slate-900" title={shipment.voidedReason}>Voided</span>}
         </div>
         <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
-          {(currentUser?.role === 'Admin' || currentUser?.role === 'Manager') && hasPermission(currentUser.role, 'shipments.edit', currentUser.permissionsMode, currentUser.permissions) && hasPermission(currentUser.role, 'invoices.edit', currentUser.permissionsMode, currentUser.permissions) && !shipment.voidedAt && shipment.invoiceFinalizedAt && (
+          {currentUser && !shipment.voidedAt && shipment.invoiceFinalizedAt && (
             <button onClick={() => setEditModal(true)} className="flex min-h-11 items-center justify-center gap-1.5 rounded-lg border border-navy-200 px-3 text-xs font-semibold text-navy-700 hover:bg-navy-50"><EditIcon /> Edit Shipment</button>
           )}
           <button onClick={() => { void generateInvoicePDF(shipment, customer, shipmentPayments, settings, shipmentExtraCharges, 'download').catch(() => toast.error('Invoice could not be generated. Please try again.')) }} className="flex min-h-11 items-center justify-center gap-1.5 rounded-lg border border-slate-200 px-3 text-xs font-medium text-slate-600 hover:bg-slate-50"><PrintIcon /> Print Invoice</button>
@@ -498,7 +503,7 @@ function ShipmentDetailContent({ shipmentId, onNavigate, shipment }: Props & { s
                       const allocated = allocatedQuantity(item.id, packingAllocations, packingLists)
                       const available = availableQuantity(item, packingAllocations, packingLists)
                       return <div key={item.id || item.itemNumber} className="rounded-xl border border-slate-200 p-3">
-                        <div className="flex items-start gap-3"><div className="min-w-0 flex-1"><div className="font-semibold text-sm text-slate-800">{item.itemNumber}. {item.description}</div><div className="font-mono text-[11px] font-semibold text-navy-700 mt-0.5">{item.itemCode || 'Item code pending'}</div><div className="text-xs text-slate-500 mt-1">Original {formatPackingQuantity(item.quantity)} {item.unit} · Allocated {formatPackingQuantity(allocated)} · Available {formatPackingQuantity(available)}</div></div></div>
+                        <div className="flex items-start gap-3"><div className="min-w-0 flex-1"><div className="font-semibold text-sm text-slate-800">{item.itemNumber}. {item.description}</div><div className="font-mono text-[11px] font-semibold text-navy-700 mt-0.5">{item.itemCode || 'Item code pending'}</div><div className="text-xs text-slate-500 mt-1">Original {formatPackingQuantity(item.quantity)} {item.unit} · Allocated {formatPackingQuantity(allocated)} · Available {formatPackingQuantity(available)}</div>{item.chargeBasis === 'PER_ITEM' && <div className="mt-1 text-xs font-semibold text-navy-700">Charged per piece: {formatPackingQuantity(item.quantity)} × {formatAmount(item.unitPrice ?? item.unitPriceUsd ?? 0, item.priceCurrency ?? 'USD')} = {formatAmount(Number(itemLineInCurrency(item, item.priceCurrency ?? 'USD', 1)), item.priceCurrency ?? 'USD')}</div>}</div></div>
                         {item.itemCode && <div className="mt-2 grid gap-2 sm:grid-cols-3"><button onClick={() => { setItemQrCode(item.itemCode!); setStickerCopies(1) }} className="secondary-button min-h-11 text-xs">View QR</button><button onClick={() => handlePrintItemSticker(item.itemCode!)} className="secondary-button min-h-11 text-xs">Print Sticker</button><button onClick={() => onNavigate('item-detail', item.itemCode)} className="secondary-button min-h-11 text-xs">Item Details</button></div>}
                       </div>
                     })}
@@ -519,6 +524,7 @@ function ShipmentDetailContent({ shipmentId, onNavigate, shipment }: Props & { s
                   <MetricChip label="Standard Rate" value={`USD ${shipment.standardRateUsd ?? '—'}`} />
                   <MetricChip label="Applied Rate" value={`USD ${shipment.appliedRateUsd ?? '—'}`} />
                   <MetricChip label="Base Amount" value={formatAmount(shipment.baseAmountUsd, 'USD')} />
+                  {(shipment.perItemAmountUsd ?? 0) > 0 && <MetricChip label="Charged per piece" value={formatAmount(shipment.perItemAmountUsd ?? 0, 'USD')} />}
                 </div>
               )}
               {shipment.rateOverridden && <div className="rounded-lg bg-amber-50 border border-amber-200 p-2 text-xs text-amber-800">Authorized rate override applied. Internal reason is retained in the audit trail.</div>}
@@ -684,6 +690,7 @@ function ShipmentDetailContent({ shipmentId, onNavigate, shipment }: Props & { s
               ))}
             </div>
           </PanelCard>
+          <ShipmentChangeHistory shipment={shipment} />
         </div>
       </div>
 
