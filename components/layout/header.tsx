@@ -35,8 +35,8 @@ export function Header() {
     >
       <div className="container-px hidden h-10 items-center justify-between bg-brand-primary text-xs font-semibold text-white md:flex">
         <span>{labels.topbar}</span>
-        <a className="inline-flex items-center gap-2 transition-colors hover:text-[#FFB3B6]" href="tel:+971509921034">
-          <Phone size={14} /> +971 50 992 1034
+        <a className="inline-flex items-center gap-2 transition-colors hover:text-[#FFB3B6]" href="tel:+971552758844">
+          <Phone size={14} /> +971 55 275 8844
         </a>
       </div>
       <div className="container-px flex h-20 items-center justify-between gap-5">

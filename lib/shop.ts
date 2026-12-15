@@ -77,6 +77,6 @@ export const twigaDubaiAddress = {
     { label: "Address Line 1", value: "Avon Building 13, M Floor - Office M03" },
     { label: "Address Line 2", value: "Al Sabkha, Deira" },
     { label: "Post / Zip Code", value: "999041" },
-    { label: "Phone", value: "+971 50 992 1034", hint: "Twiga Dubai office, so the courier can call us." },
+    { label: "Phone", value: "+971 55 275 8844", hint: "Twiga Dubai office, so the courier can call us." },
   ],
 };
