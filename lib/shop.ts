@@ -69,14 +69,14 @@ export function getShop(slug: string) {
 // Twiga Star Cargo Dubai office: customers use it as the delivery address
 // when they buy online, then we ship the parcel to Tanzania.
 export const twigaDubaiAddress = {
-  full: "18 Street, Avon Building 13, Mezzanine Floor, Office No. M03, Al Sabkha, Deira, Dubai, UAE (near Mount Sinai Hotel)",
+  full: "18 Street, Avon Building 13, M Floor - Office M03, Al Sabkha, Deira, Dubai, UAE, Post Code 999041",
   fields: [
     { label: "Full name", value: "Your full name", hint: "Write your own name so we know the parcel is yours." },
-    { label: "Street / Area", value: "18 Street, Al Sabkha, Deira" },
-    { label: "Building", value: "Avon Building 13" },
-    { label: "Floor / Office", value: "Mezzanine Floor, Office No. M03" },
-    { label: "City / Emirate", value: "Dubai, UAE" },
-    { label: "Landmark", value: "Near Mount Sinai Hotel" },
+    { label: "City", value: "Deira" },
+    { label: "Street", value: "18 Street" },
+    { label: "Address Line 1", value: "Avon Building 13, M Floor - Office M03" },
+    { label: "Address Line 2", value: "Al Sabkha, Deira" },
+    { label: "Post / Zip Code", value: "999041" },
     { label: "Phone", value: "+971 50 992 1034", hint: "Twiga Dubai office, so the courier can call us." },
   ],
 };

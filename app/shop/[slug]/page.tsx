@@ -84,7 +84,7 @@ export default async function ShopStepPage({ params }: { params: Params }) {
             </div>
             <div className="grid gap-3 bg-slate-50 p-4 dark:bg-slate-950 sm:grid-cols-2">
               {twigaDubaiAddress.fields.map((field, index) => (
-                <div key={field.label} className={field.label === "Floor / Office" || field.label === "Street / Area" ? "sm:col-span-2" : ""}>
+                <div key={field.label} className={field.label === "Address Line 1" || field.label === "Address Line 2" ? "sm:col-span-2" : ""}>
                   <p className="text-xs font-bold uppercase tracking-wide text-slate-500">{t.fields[index]?.label ?? field.label}</p>
                   <div className="mt-1 flex items-center gap-2 rounded-lg border-2 border-emerald-500/70 bg-white px-3 py-2 dark:bg-slate-900">
                     <span className="flex-1 text-sm font-semibold text-slate-900 dark:text-white">{field.label === "Full name" ? t.yourName : field.value}</span>

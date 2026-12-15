@@ -20,7 +20,7 @@ export default async function ContactPage() {
       <div className="mt-12 grid gap-8 lg:grid-cols-[1fr_0.9fr]">
         <QuoteForm />
         <div className="grid gap-5">
-          <Office title={t.dubaiOffice} address="Avon Building, Sabkha Road, Deira, Dubai, UAE" phone="+971 50 992 1034" />
+          <Office title={t.dubaiOffice} address="18 Street, Avon Building 13, M Floor - Office M03, Al Sabkha, Deira, Dubai, UAE" phone="+971 50 992 1034" />
           <Office title={t.tanzaniaOffice} address="Mwinyijuma RD House No 15, Mwananyamala, Kinondoni, Dar es Salaam" phone="+255 623 020 266" />
           <div className="flex flex-wrap gap-3">
             <LinkButton href={whatsappLink(t.whatsappMessage)} target="_blank" rel="noreferrer" className="gap-2 bg-[#25D366] shadow-[inset_0_1px_0_rgba(255,255,255,0.35),0_4px_0_#128C7E,0_14px_22px_-10px_rgba(37,211,102,0.6)] hover:bg-[#2EE070] active:shadow-[inset_0_1px_0_rgba(255,255,255,0.35),0_1px_0_#128C7E]">

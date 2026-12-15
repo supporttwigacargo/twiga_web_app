@@ -61,7 +61,7 @@ export async function Footer() {
         <div>
           <h3 className="mb-4 text-lg font-black">{t.footer.contact}</h3>
           <div className="grid gap-3 text-sm text-slate-300">
-            <span className="flex gap-2"><MapPin size={17} /> Avon Building, Sabkha Road, Deira, Dubai, UAE</span>
+            <span className="flex gap-2"><MapPin size={17} /> 18 Street, Avon Building 13, M Floor - Office M03, Al Sabkha, Deira, Dubai, UAE</span>
             <span className="flex gap-2"><MapPin size={17} /> Mwinyijuma RD House No 15, Mwananyamala, Kinondoni, Dar es Salaam</span>
             <a className="flex gap-2 hover:text-brand-secondary" href="tel:+971509921034"><Phone size={17} /> Dubai: +971 50 992 1034</a>
             <a className="flex gap-2 hover:text-brand-secondary" href="tel:+255623020266"><Phone size={17} /> Tanzania: +255 623 020 266</a>
