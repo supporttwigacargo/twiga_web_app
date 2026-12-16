@@ -10,7 +10,7 @@ import { adminClient, bearerToken, json, withCors } from "../_shared/supabase.ts
 //   SMTP_PORT      465 (implicit TLS; Supabase blocks ports 25 and 587)
 //   SMTP_USER      the mailbox login
 //   SMTP_PASS      the mailbox password / app password
-//   SMTP_FROM      e.g. "KITOMANGA LOGISTICS <info@kitomangalogistics.com>"
+//   SMTP_FROM      e.g. "TWIGA STAR CARGO <info@twigastarcargo.com>"
 //   SMTP_REPLY_TO  optional reply-to address
 // Without them the function answers 503 / EMAIL_NOT_CONFIGURED and the app
 // offers to open the staff member's own email app with the secure link.

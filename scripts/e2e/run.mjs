@@ -138,7 +138,7 @@ try {
     await history.scrollIntoViewIfNeeded()
     await shot(page, '04b-change-history')
     await page.getByRole('button', { name: 'Update Status' }).click()
-    const options = await page.locator('select').filter({ hasText: 'Delivered' }).first().locator('option').allTextContents()
+    const options = await page.getByRole('dialog').locator('[role=radiogroup]').allTextContents()
     if (!options.some(text => /Delivered/.test(text)) || !options.some(text => /In Customs|Customs/.test(text))) throw new Error(`staff cannot choose every status: ${options.join(', ')}`)
     await page.keyboard.press('Escape')
     await backend.q("select set_config('request.jwt.claim.sub', '', false)")
@@ -169,15 +169,15 @@ try {
     await page.locator('main table').getByTitle('Open customer profile').filter({ hasText: 'Demo Customer One' }).first().click()
     await page.getByText('Amount owed').waitFor()
     const text = await page.locator('main').innerText()
-    if (!/KML-CUS-0001/.test(text)) throw new Error('customer number not on profile')
-    if (!/KML-SHP-\d{8}-0001/.test(text)) throw new Error('customer shipment not listed')
+    if (!/TSC-CUS-0001/.test(text)) throw new Error('customer number not on profile')
+    if (!/TSC-SHP-\d{8}-0001/.test(text)) throw new Error('customer shipment not listed')
     await shot(page, '05b-customer-profile')
     await page.getByRole('button', { name: /^Documents/ }).last().click()
     await page.locator('main').getByText('Invoice', { exact: true }).first().waitFor()
     await page.waitForTimeout(300)
     await shot(page, '05c-customer-documents')
     await page.getByRole('button', { name: /^Payments/ }).last().click()
-    await page.locator('main').getByText(/KML-RCP-\d{8}-0001/).first().waitFor()
+    await page.locator('main').getByText(/TSC-RCP-\d{8}-0001/).first().waitFor()
     await page.waitForTimeout(300)
     await shot(page, '05d-customer-payments')
     await nav('Customers')
@@ -363,7 +363,7 @@ try {
 
   const openShipment = async number => {
     await nav('Shipments')
-    await page.locator('main').getByText(new RegExp(`KML-SHP-\\d{8}-${number}`)).first().click()
+    await page.locator('main').getByText(new RegExp(`TSC-SHP-\\d{8}-${number}`)).first().click()
     await page.getByText('Status & Audit Timeline').waitFor()
   }
   const changeStatus = async (label, fill) => {
@@ -377,7 +377,7 @@ try {
   }
 
   await step('clicking the status in the timeline changes In Transit to In Customs and records who and when', async () => {
-    const [first] = await backend.q("select id from public.shipments where tracking_number like 'KML-SHP-%-0001'")
+    const [first] = await backend.q("select id from public.shipments where tracking_number like 'TSC-SHP-%-0001'")
     await backend.q("select set_config('app.status_transition_authorized', 'true', false)")
     await backend.q("update public.shipments set status = 'ON_TRANSIT' where id = $1", [first.id])
     await page.reload()
@@ -411,7 +411,7 @@ try {
       await dialog.getByLabel('Recipient Name').fill('Synthetic Collector')
     })
     await page.getByText('Delivery Confirmation').first().waitFor()
-    const statuses = (await backend.q("select new_status from public.shipment_status_history where shipment_id in (select id from public.shipments where tracking_number like 'KML-SHP-%-0001') order by changed_at, id")).map(row => row.new_status)
+    const statuses = (await backend.q("select new_status from public.shipment_status_history where shipment_id in (select id from public.shipments where tracking_number like 'TSC-SHP-%-0001') order by changed_at, id")).map(row => row.new_status)
     if (statuses.slice(-4).join(',') !== 'IN_CUSTOMS,CUSTOMS_CLEARED,ARRIVED,DELIVERED') throw new Error(`timeline: ${statuses.join(',')}`)
     await shot(page, '16c-status-delivered')
   })
@@ -464,7 +464,7 @@ try {
     await dialog.getByRole('tab', { name: /Email/ }).click()
     await dialog.getByPlaceholder('customer@example.com').fill('customer.two@example.test')
     const subject = await dialog.locator('input').nth(1).inputValue()
-    if (!/^Invoice KML-INV-\d{8}-0002/.test(subject)) throw new Error(`subject: ${subject}`)
+    if (!/^Invoice TSC-INV-\d{8}-0002/.test(subject)) throw new Error(`subject: ${subject}`)
     await shot(page, '18a-share-email')
     await dialog.getByRole('button', { name: 'Send Email' }).click()
     await page.getByText(/emailed to customer\.two@example\.test/).waitFor({ timeout: 15000 })
@@ -486,7 +486,7 @@ try {
     if (url.pathname !== '/255700000002') throw new Error(`number: ${url.pathname}`)
     const text = url.searchParams.get('text') ?? ''
     const match = /(http:\/\/localhost:\d+\/\?document=[0-9a-f]{64})/.exec(text)
-    if (!match || !/Ankara \(Invoice\) yako KML-INV-\d{8}-0002/.test(text)) throw new Error(`message: ${text}`)
+    if (!match || !/Ankara \(Invoice\) yako TSC-INV-\d{8}-0002/.test(text)) throw new Error(`message: ${text}`)
     sharedLink = match[1]
     await popup.close()
     await dialog.getByText('Shared links for').waitFor()
@@ -496,7 +496,7 @@ try {
   await step('the shared link opens and downloads the PDF without signing in, and stops after it is revoked', async () => {
     const { context: guest, page: visitor } = await newPage({ width: 390, height: 844 })
     await visitor.goto(sharedLink)
-    await visitor.getByTestId('shared-document-number').getByText(/KML-INV-\d{8}-0002/).waitFor({ timeout: 15000 })
+    await visitor.getByTestId('shared-document-number').getByText(/TSC-INV-\d{8}-0002/).waitFor({ timeout: 15000 })
     await visitor.screenshot({ path: path.join(outDir, '18c-shared-document-phone.png') })
     const [download] = await Promise.all([visitor.waitForEvent('download'), visitor.getByRole('link', { name: 'Download PDF' }).click()])
     const file = path.join(outDir, 'shared-invoice.pdf')
@@ -528,7 +528,7 @@ try {
       const [download] = await Promise.all([page.waitForEvent('download', { timeout: 15000 }), page.getByRole('button', { name: label }).first().click()])
       const file = path.join(outDir, `${screen.toLowerCase()}.csv`)
       await download.saveAs(file)
-      if (!/KML-/.test(fs.readFileSync(file, 'utf8'))) throw new Error(`${screen} CSV has no KML numbers`)
+      if (!/TSC-/.test(fs.readFileSync(file, 'utf8'))) throw new Error(`${screen} CSV has no TSC numbers`)
     }
   })
 

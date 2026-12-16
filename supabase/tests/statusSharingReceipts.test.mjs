@@ -46,9 +46,9 @@ try {
   await as(staff, 'authenticated')
   await move(id, 'PROCESSING')
   await move(id, 'READY_FOR_PACKING', { internalNote: 'Waiting for boxes' })
-  await assert.rejects(() => move(id, 'RECEIVED'), /Only an Admin or Manager/)
-  await assert.rejects(() => move(id, 'DISPATCHED'), /Only an Admin or Manager/)
-  pass('staff can move through optional steps; going back or skipping a milestone is refused')
+  await assert.rejects(() => move(id, 'RECEIVED'), /Reason for status correction/)
+  await assert.rejects(() => move(id, 'DISPATCHED'), /Reason for status correction/)
+  pass('staff can move through optional steps; going back or skipping a milestone needs a reason (Twiga: any staff may correct)')
 
   await as(admin, 'authenticated')
   await assert.rejects(() => move(id, 'ON_TRANSIT'), /Reason for status correction/)
@@ -65,7 +65,7 @@ try {
   assert.ok(Math.abs(new Date(inCustoms.changed_at).getTime() - before) < 60_000)
   pass('In Transit -> In Customs records previous and new status, the user, the exact time and the notes')
 
-  await assert.rejects(() => move(id, 'READY_FOR_DELIVERY'), /Only an Admin or Manager/)
+  await assert.rejects(() => move(id, 'READY_FOR_DELIVERY'), /Reason for status correction/)
   await move(id, 'CUSTOMS_CLEARED')
   await move(id, 'ARRIVED')
   await move(id, 'OUT_FOR_DELIVERY')
@@ -113,7 +113,7 @@ try {
   await sql(`insert into storage.objects(bucket_id, name) values ('shared-documents', $1)`, [path])
   await as(staff, 'authenticated')
   const share = (await sql(`select public.create_document_share('INVOICE', $1, 'invoice.pdf', $2, 'WHATSAPP', '0712000000', $3) as r`,
-    [shipment.invoice_number || 'KML-INV-1', path, id]))[0].r
+    [shipment.invoice_number || 'TSC-INV-1', path, id]))[0].r
   assert.match(share.token, /^[0-9a-f]{64}$/)
   const stored = (await sql('select * from public.document_shares where id=$1', [share.id]))[0]
   assert.notEqual(stored.token_hash, share.token)

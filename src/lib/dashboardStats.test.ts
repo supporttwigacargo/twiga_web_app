@@ -6,7 +6,7 @@ import { dashboardStats, daysBetween } from './dashboardStats.ts'
 const STATUSES = ['RECEIVED', 'PACKED', 'DISPATCHED', 'ON_TRANSIT', 'IN_CUSTOMS', 'ARRIVED', 'DELIVERED'] as const
 
 const shipment = (id: string, overrides: Partial<Shipment> = {}): Shipment => ({
-  id, trackingNumber: `KML-SHP-${id}`, status: 'RECEIVED', shipmentType: 'Air Cargo', cargoCategory: 'General Cargo' as Shipment['cargoCategory'],
+  id, trackingNumber: `TSC-SHP-${id}`, status: 'RECEIVED', shipmentType: 'Air Cargo', cargoCategory: 'General Cargo' as Shipment['cargoCategory'],
   serviceType: 'Door to Door' as Shipment['serviceType'], customerId: 'c1', origin: 'Dubai', destination: 'Tanzania', destinationCity: 'Dar es Salaam',
   description: 'Cargo', items: [], weightKg: 10, volumeCbm: 0.5, pcs: 2, shippingRate: '', baseRate: 0, otherCharges: 0, discount: 0,
   totalAmount: 100, amountPaid: 0, currency: 'USD', rateOverridden: false, baseCurrency: 'USD', statusHistory: [],
@@ -16,7 +16,7 @@ const customer = (id: string, company: string): Customer => ({
   id, name: `${company} contact`, company, phone: '', email: '', address: '', city: 'Dar es Salaam', createdAt: '2026-12-01', updatedAt: '2026-12-01',
 })
 const payment = (id: string, date: string, amount: number, overrides: Partial<PaymentRecord> = {}): PaymentRecord => ({
-  id, receiptNumber: `KML-RCP-${id}`, shipmentId: 'a', amount, currency: 'USD', method: 'Cash', date, createdAt: date, createdBy: 'u1', status: 'POSTED', ...overrides,
+  id, receiptNumber: `TSC-RCP-${id}`, shipmentId: 'a', amount, currency: 'USD', method: 'Cash', date, createdAt: date, createdBy: 'u1', status: 'POSTED', ...overrides,
 })
 const charge = (shipmentId: string, amount: number): CargoExtraCharge => ({
   id: `ch-${shipmentId}`, shipmentId, chargeType: 'STORAGE' as CargoExtraCharge['chargeType'], direction: 'billable_to_customer', amount,

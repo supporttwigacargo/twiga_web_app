@@ -159,7 +159,6 @@ as $$
 declare
   v_number text := upper(btrim(coalesce(p_tracking_number, '')));
   v_shipment public.shipments%rowtype;
-  v_receiver_name text;
 begin
   if length(v_number) < 5 or length(v_number) > 40 or v_number !~ '^[A-Z0-9_-]+$' then
     return null;
@@ -171,9 +170,6 @@ begin
     and voided_at is null;
   if not found then return null; end if;
 
-  select name into v_receiver_name
-  from public.customers
-  where id = v_shipment.customer_id;
 
   return jsonb_build_object(
     'shipmentNumber', v_shipment.tracking_number,
@@ -190,9 +186,7 @@ begin
       order by history.changed_at desc, history.id desc
       limit 1
     ), v_shipment.destination_city),
-    -- Initials only: tracking numbers are sequential, so a full name here
-    -- would let anyone list every customer.
-    'receiver', public.mask_person_name(coalesce(v_receiver_name, v_shipment.customer_name_snapshot)),
+    -- Twiga: no receiver at all (see 20261203180000_public_tracking_hide_receiver).
     'weightKg', v_shipment.weight_kg,
     'pcs', v_shipment.pcs,
     'lastUpdate', v_shipment.updated_at,

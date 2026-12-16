@@ -183,9 +183,9 @@ begin
   v_is_correction := public.is_shipment_status_correction(v_shipment.status, p_new_status);
 
   if v_is_correction then
-    if v_actor_role not in ('Admin', 'Manager') then
-      raise exception 'Only an Admin or Manager can skip or reverse lifecycle stages.';
-    end if;
+    -- Twiga: any active staff member may skip or reverse a stage; the reason,
+    -- the staff member and the time are kept in shipment_status_history and
+    -- business_audit_log (see 20261214090000_all_staff_edit_shipments).
     if nullif(btrim(p_correction_reason), '') is null then
       raise exception 'Reason for status correction is required.';
     end if;
@@ -432,7 +432,6 @@ as $$
 declare
   v_number text := upper(btrim(coalesce(p_tracking_number, '')));
   v_shipment public.shipments%rowtype;
-  v_receiver_name text;
 begin
   if length(v_number) < 5 or length(v_number) > 40 or v_number !~ '^[A-Z0-9_-]+$' then
     return null;
@@ -444,9 +443,6 @@ begin
     and voided_at is null;
   if not found then return null; end if;
 
-  select name into v_receiver_name
-  from public.customers
-  where id = v_shipment.customer_id;
 
   return jsonb_build_object(
     'shipmentNumber', v_shipment.tracking_number,
@@ -464,9 +460,7 @@ begin
       order by history.changed_at desc, history.id desc
       limit 1
     ), v_shipment.destination_city),
-    -- Initials only: tracking numbers are sequential, so a full name here
-    -- would let anyone list every customer.
-    'receiver', public.mask_person_name(coalesce(v_receiver_name, v_shipment.customer_name_snapshot)),
+    -- Twiga: no receiver at all (see 20261203180000_public_tracking_hide_receiver).
     'weightKg', v_shipment.weight_kg,
     'pcs', v_shipment.pcs,
     'lastUpdate', v_shipment.updated_at,

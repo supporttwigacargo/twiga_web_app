@@ -52,13 +52,13 @@ declare
 begin
   select profile.name, profile.role, to_jsonb(profile) into v_actor_name, v_role, v_profile from public.staff_profiles profile
     where profile.id = v_actor and profile.active and not profile.must_change_password;
-  if v_actor_name is null or v_role not in ('Admin', 'Manager') then
-    raise exception 'Correcting a shipment invoice requires an active Manager or Admin session.';
+  -- Twiga: every active staff member may edit a shipment (see
+  -- 20261214090000_all_staff_edit_shipments). Who edited, when, why and the
+  -- before/after values are kept in shipment_invoice_corrections and
+  -- business_audit_log, and shown under "Change History" on the shipment.
+  if v_actor_name is null then
+    raise exception 'Editing a shipment requires an active staff session.';
   end if;
-  if v_role <> 'Admin' and v_profile->>'permissions_mode' = 'CUSTOM' and not (
-    coalesce(v_profile->'permissions', '[]'::jsonb) ? 'shipments.edit' and
-    coalesce(v_profile->'permissions', '[]'::jsonb) ? 'invoices.edit'
-  ) then raise exception 'Shipment and invoice editing permissions are required.'; end if;
   if p_request_id is null or nullif(btrim(p_reason), '') is null then
     raise exception 'A request ID and correction reason are required.';
   end if;

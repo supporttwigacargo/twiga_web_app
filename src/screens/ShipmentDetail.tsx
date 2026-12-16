@@ -27,7 +27,6 @@ import { shipmentDocuments } from '../lib/shareableDocuments'
 import { shipmentFinancialSummary } from '../lib/accounting'
 import { shipmentWhatsappMessage, whatsappLink } from '../lib/whatsapp'
 import DeliveryConfirmationCard from '../components/DeliveryConfirmationCard'
-import { hasPermission } from '../lib/permissions'
 
 interface Props { shipmentId: string; onNavigate: (s: Screen, id?: string) => void }
 
@@ -728,7 +727,7 @@ function ShipmentDetailContent({ shipmentId, onNavigate, shipment }: Props & { s
                 const isDone = state === 'complete'
                 return (
                   <div key={s} className={`flex-1 min-w-[60px] text-center text-[10px] py-1 rounded font-medium transition-colors ${isCurrent ? 'text-white' : isDone ? 'bg-navy-100 text-navy-700' : 'bg-slate-100 text-slate-400'}`}
-                    style={isCurrent ? { backgroundColor: 'var(--kml-navy)' } : undefined}>
+                    style={isCurrent ? { backgroundColor: 'var(--tsc-navy)' } : undefined}>
                     {shipmentStatusLabel(s)}
                   </div>
                 )
@@ -853,7 +852,7 @@ function ShipmentDetailContent({ shipmentId, onNavigate, shipment }: Props & { s
             </div>
             {statusOptions.corrections.length > 0 && (
               <details className="mt-2 rounded-lg border border-amber-200 bg-amber-50/60 px-3 py-2" open={Boolean(statusForm.status && isCorrection(shipment.status, statusForm.status))}>
-                <summary className="cursor-pointer text-xs font-semibold text-amber-800">Correct the status (skip or go back) — Admin / Manager</summary>
+                <summary className="cursor-pointer text-xs font-semibold text-amber-800">Correct the status (skip or go back) — reason required</summary>
                 <div className="mt-2 grid grid-cols-1 gap-1.5 sm:grid-cols-2" role="radiogroup" aria-label="Status correction">
                   {statusOptions.corrections.map(status => (
                     <StatusChoice key={status} status={status} selected={statusForm.status === status} onPick={pickStatus} />

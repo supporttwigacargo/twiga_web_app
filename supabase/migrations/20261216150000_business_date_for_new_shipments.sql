@@ -1,7 +1,7 @@
 -- New shipments are dated in the company's time zone.
 --
 -- create_shipment stored created_at as the UTC date, while the document
--- numbers (KML-SHP-YYYYMMDD-...) use the company time zone (Company Settings,
+-- numbers (TSC-SHP-YYYYMMDD-...) use the company time zone (Company Settings,
 -- Asia/Dubai by default). Between midnight in Dubai and midnight UTC a new
 -- shipment therefore carried yesterday's date, and the dashboard's "Received
 -- Today" missed it. business_today() returns today's date in the company time

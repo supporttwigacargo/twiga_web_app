@@ -4,7 +4,7 @@ import type { CargoExtraCharge, PaymentRecord, Shipment } from '../types/index.t
 import { customerAccountSummary } from './customerAccount.ts'
 
 const shipment = (id: string, overrides: Partial<Shipment> = {}): Shipment => ({
-  id, trackingNumber: `KML-SHP-${id}`, status: 'RECEIVED', shipmentType: 'Air Cargo', cargoCategory: 'General Cargo' as Shipment['cargoCategory'],
+  id, trackingNumber: `TSC-SHP-${id}`, status: 'RECEIVED', shipmentType: 'Air Cargo', cargoCategory: 'General Cargo' as Shipment['cargoCategory'],
   serviceType: 'Door to Door' as Shipment['serviceType'], customerId: 'c1', origin: 'Dubai', destination: 'Tanzania', destinationCity: 'Dar es Salaam',
   description: 'Cargo', items: [], weightKg: 10, volumeCbm: 0.5, pcs: 2, shippingRate: '', baseRate: 0, otherCharges: 0, discount: 0,
   totalAmount: 100, amountPaid: 0, currency: 'USD', rateOverridden: false, baseCurrency: 'USD', statusHistory: [],
@@ -12,7 +12,7 @@ const shipment = (id: string, overrides: Partial<Shipment> = {}): Shipment => ({
 })
 
 const payment = (id: string, shipmentId: string | undefined, date: string, overrides: Partial<PaymentRecord> = {}): PaymentRecord => ({
-  id, receiptNumber: `KML-RCP-${id}`, shipmentId, amount: 10, currency: 'USD', method: 'Cash', date, createdAt: date, createdBy: 'u1', ...overrides,
+  id, receiptNumber: `TSC-RCP-${id}`, shipmentId, amount: 10, currency: 'USD', method: 'Cash', date, createdAt: date, createdBy: 'u1', ...overrides,
 })
 
 const charge = (shipmentId: string, amount: number, overrides: Partial<CargoExtraCharge> = {}): CargoExtraCharge => ({

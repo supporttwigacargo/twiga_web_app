@@ -188,7 +188,7 @@ function CustomerProfileContent({ customer, onNavigate }: { customer: Customer; 
       {/* Identity */}
       <section className="premium-card mb-5 p-5">
         <div className="flex flex-wrap items-start gap-4">
-          <div className="flex size-14 shrink-0 items-center justify-center rounded-2xl text-lg font-extrabold text-white" style={{ backgroundColor: 'var(--kml-primary)' }}>
+          <div className="flex size-14 shrink-0 items-center justify-center rounded-2xl text-lg font-extrabold text-white" style={{ backgroundColor: 'var(--tsc-primary)' }}>
             {initialsOf(displayName)}
           </div>
           <div className="min-w-0 flex-1">
@@ -245,7 +245,7 @@ function CustomerProfileContent({ customer, onNavigate }: { customer: Customer; 
       {/* Tabs */}
       <div className="mb-3 flex gap-1 overflow-x-auto">
         {tabs.filter(t => t.show).map(t => (
-          <button key={t.key} onClick={() => setTab(t.key)} className={`flex min-h-11 items-center gap-2 whitespace-nowrap rounded-xl px-3.5 text-sm font-semibold transition-colors ${tab === t.key ? 'text-white' : 'text-slate-500 hover:bg-slate-100 hover:text-slate-800'}`} style={tab === t.key ? { backgroundColor: 'var(--kml-navy)' } : undefined}>
+          <button key={t.key} onClick={() => setTab(t.key)} className={`flex min-h-11 items-center gap-2 whitespace-nowrap rounded-xl px-3.5 text-sm font-semibold transition-colors ${tab === t.key ? 'text-white' : 'text-slate-500 hover:bg-slate-100 hover:text-slate-800'}`} style={tab === t.key ? { backgroundColor: 'var(--tsc-navy)' } : undefined}>
             {t.label}
             <span className={`rounded-full px-1.5 py-0.5 text-[10px] ${tab === t.key ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-500'}`}>{t.count}</span>
           </button>

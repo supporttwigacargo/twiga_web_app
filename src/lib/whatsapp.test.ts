@@ -18,11 +18,11 @@ test('builds a link with the message encoded', () => {
 })
 
 test('messages show the balance or that it is paid', () => {
-  const owing = shipmentWhatsappMessage({ companyName: 'KML', customerName: 'Asha', trackingNumber: 'KML-SHP-1', statusLabel: 'Arrived', balance: 120000, currency: 'TZS', trackingUrl: 'https://x/?tracking=KML-SHP-1' })
+  const owing = shipmentWhatsappMessage({ companyName: 'TSC', customerName: 'Asha', trackingNumber: 'TSC-SHP-1', statusLabel: 'Arrived', balance: 120000, currency: 'TZS', trackingUrl: 'https://x/?tracking=TSC-SHP-1' })
   assert.match(owing, /Salio la kulipa: TZS 120,000\./)
-  const paid = shipmentWhatsappMessage({ companyName: 'KML', customerName: 'Asha', trackingNumber: 'KML-SHP-1', statusLabel: 'Arrived', balance: 0, currency: 'USD', trackingUrl: 'u' })
+  const paid = shipmentWhatsappMessage({ companyName: 'TSC', customerName: 'Asha', trackingNumber: 'TSC-SHP-1', statusLabel: 'Arrived', balance: 0, currency: 'USD', trackingUrl: 'u' })
   assert.match(paid, /Malipo yamekamilika/)
-  const statement = statementWhatsappMessage({ companyName: 'KML', customerName: 'Asha', owed: { USD: 50, TZS: 0 }, unpaidShipments: ['A', 'B'] })
+  const statement = statementWhatsappMessage({ companyName: 'TSC', customerName: 'Asha', owed: { USD: 50, TZS: 0 }, unpaidShipments: ['A', 'B'] })
   assert.match(statement, /- USD 50\.00/)
   assert.doesNotMatch(statement, /TZS/)
 })

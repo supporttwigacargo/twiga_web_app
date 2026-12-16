@@ -25,7 +25,7 @@ export function sortCustomers<T extends Pick<Customer, 'id' | 'name' | 'company'
     collator.compare(a.name.trim(), b.name.trim())
     || collator.compare((a.company ?? '').trim(), (b.company ?? '').trim())
     || a.id.localeCompare(b.id)
-  // Customers added on the same day keep their database order (KML-CUS-0001, 0002…).
+  // Customers added on the same day keep their database order (TSC-CUS-0001, 0002…).
   const byCreated = (a: T, b: T) =>
     a.createdAt.localeCompare(b.createdAt)
     || collator.compare(a.customerCode ?? '', b.customerCode ?? '')

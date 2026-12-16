@@ -64,7 +64,7 @@ try {
   assert.equal(first.shipment.shipment_items.length, 1)
   // The shipment's date uses the same (company) day as its number, not the UTC day.
   assert.equal(first.shipment.created_at.replaceAll('-', ''), day)
-  pass('shipment and invoice numbers are assigned on the server: KML-SHP/KML-INV-YYYYMMDD-0001')
+  pass('shipment and invoice numbers are assigned on the server: TSC-SHP/TSC-INV-YYYYMMDD-0001')
 
   const sequential = []
   for (let i = 0; i < 3; i++) sequential.push((await create()).shipment.tracking_number)

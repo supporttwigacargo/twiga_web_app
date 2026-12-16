@@ -34,7 +34,7 @@ export default function Customers({ onNavigate }: Props) {
   const [q, setQ] = useState('')
   const [cityFilter, setCityFilter] = useState('')
   const [showArchived, setShowArchived] = useState(false)
-  const [storedSort, setSort] = useLocalStorage<CustomerSort>('kml.customers.sort', 'name-asc')
+  const [storedSort, setSort] = useLocalStorage<CustomerSort>('tsc.customers.sort', 'name-asc')
   const sort: CustomerSort = isCustomerSort(storedSort) ? storedSort : 'name-asc'
   const [modal, setModal] = useState<null | 'add' | 'edit'>(null)
   const [editing, setEditing] = useState<Customer | null>(null)

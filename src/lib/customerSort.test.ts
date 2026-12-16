@@ -35,8 +35,8 @@ test('only known sort values are accepted', () => {
 
 test('customers added on the same day keep their customer number order', () => {
   const sameDay = [
-    { id: 'b', name: 'B', company: '', createdAt: '2026-01-01', customerCode: 'KML-CUS-0010' },
-    { id: 'a', name: 'A', company: '', createdAt: '2026-01-01', customerCode: 'KML-CUS-0002' },
+    { id: 'b', name: 'B', company: '', createdAt: '2026-01-01', customerCode: 'TSC-CUS-0010' },
+    { id: 'a', name: 'A', company: '', createdAt: '2026-01-01', customerCode: 'TSC-CUS-0002' },
   ]
   assert.deepEqual(sortCustomers(sameDay, 'newest').map(r => r.id), ['b', 'a'])
   assert.deepEqual(sortCustomers(sameDay, 'oldest').map(r => r.id), ['a', 'b'])
