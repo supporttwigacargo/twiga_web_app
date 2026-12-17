@@ -38,8 +38,8 @@ const seq = n => String(n).padStart(4, '0')
 
 try {
   await sql(`insert into auth.users(id,email) values($1,'admin@example.test'),($2,'staff@example.test')`, [admin, staff])
-  await sql("update public.staff_profiles set role='Admin',must_change_password=false where id=$1", [admin])
-  await sql("update public.staff_profiles set must_change_password=false where id=$1", [staff])
+  await sql("update public.staff_profiles set role='Admin',must_change_password=false,active=true where id=$1", [admin])
+  await sql("update public.staff_profiles set must_change_password=false,active=true where id=$1", [staff])
 
   const settings = (await sql("select * from public.company_settings where id='default'"))[0]
   assert.equal(settings.company_name, 'TWIGA STAR CARGO')
@@ -62,6 +62,8 @@ try {
   assert.equal(first.shipment.invoice_number, `TSC-INV-${day}-0001`)
   assert.ok(first.shipment.invoice_finalized_at)
   assert.equal(first.shipment.shipment_items.length, 1)
+  // The shipment's date uses the same (company) day as its number, not the UTC day.
+  assert.equal(first.shipment.created_at.replaceAll('-', ''), day)
   pass('shipment and invoice numbers are assigned on the server: TSC-SHP/TSC-INV-YYYYMMDD-0001')
 
   const sequential = []

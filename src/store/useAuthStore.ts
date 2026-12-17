@@ -283,10 +283,15 @@ const FEATURE_PERMISSIONS: Record<string, PermissionCode> = {
   'shipment.void': 'shipments.delete',
   'payment.refund': 'payments.create',
   'shipment.rate_override': 'shipments.edit',
+  'shipment.update_status': 'shipments.update_status',
   'shipping_rates.manage': 'settings.edit',
   'exchange_rates.manage': 'settings.edit',
   'invoice.edit': 'invoices.edit',
   extra_charges: 'shipments.extra_charges',
+  // Closing a packing list and recording returns are open to all packing staff in the database.
+  'packing.close': 'packing.edit',
+  inventory: 'packing.edit',
+  'reports.export_csv': 'reports.export',
 }
 
 export function canAccess(
@@ -298,5 +303,16 @@ export function canAccess(
   const permission = FEATURE_PERMISSIONS[feature]
   if (!permission) return Boolean(role)
   return hasPermission(role, permission, permissionsMode, permissions)
+}
+
+/**
+ * canAccess for a signed-in staff member, honouring the custom permissions
+ * an Admin set for them in Staff Management (not just their role).
+ */
+export function canUser(
+  user: { role: UserRole; permissionsMode?: PermissionMode; permissions?: readonly string[] } | null | undefined,
+  feature: string,
+): boolean {
+  return canAccess(user?.role, feature, user?.permissionsMode, user?.permissions)
 }
 

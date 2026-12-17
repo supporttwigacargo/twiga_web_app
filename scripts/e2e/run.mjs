@@ -15,13 +15,20 @@ const { chromium } = await loadPlaywright()
 import { spawn, execSync } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
-import { createBackend, ADMIN_EMAIL } from './localBackend.mjs'
+import { createBackend, ADMIN_EMAIL, ADMIN_ID } from './localBackend.mjs'
 
 const root = path.resolve(import.meta.dirname, '../..')
 const outDir = process.env.E2E_OUT || path.join(root, 'test-results/e2e')
 fs.mkdirSync(outDir, { recursive: true })
 const BACKEND = 'https://tsc-backend.test'
 const PORT = 4179
+// Serve pages with the production Content-Security-Policy from vercel.json
+// (Supabase origins pointed at the fake backend) so a CSP that would break
+// the live app fails this run.
+const vercelHeaders = JSON.parse(fs.readFileSync(path.join(root, 'vercel.json'), 'utf8')).headers
+const productionCsp = vercelHeaders.flatMap(rule => rule.headers).find(h => h.key === 'Content-Security-Policy')?.value ?? ''
+const CSP = productionCsp.replaceAll('https://*.supabase.co', BACKEND).replaceAll('wss://*.supabase.co', BACKEND.replace('https:', 'wss:'))
+if (!CSP.includes("default-src")) throw new Error('vercel.json has no Content-Security-Policy header')
 
 execSync('pnpm exec vite build --outDir dist-e2e --emptyOutDir', {
   cwd: root, stdio: 'inherit',
@@ -46,8 +53,22 @@ async function newPage(viewport) {
   page.on('pageerror', error => consoleErrors.push(error.message))
   await page.route(`${BACKEND}/**`, async route => {
     const req = route.request()
+    if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' } })
+    const binary = /\/storage\/v1\/|\/functions\/v1\/(shared-document|send-document-email)/.test(req.url())
+      ? await backend.handleBinary(req.method(), req.url(), req.headers(), req.postDataBuffer())
+      : null
+    if (binary) {
+      const cors = { 'access-control-allow-origin': '*', ...(binary.headers ?? {}) }
+      if (binary.bytes) return route.fulfill({ status: binary.status, contentType: binary.contentType, headers: cors, body: binary.bytes })
+      return route.fulfill({ status: binary.status, contentType: 'application/json', headers: cors, body: JSON.stringify(binary.json) })
+    }
     const res = await backend.handle(req.method(), req.url(), req.headers(), req.postData())
     await route.fulfill({ status: res.status, contentType: 'application/json', headers: { 'access-control-allow-origin': '*', 'content-range': '0-0/*' }, body: res.body === null ? '' : JSON.stringify(res.body) })
+  })
+  await page.route(`http://localhost:${PORT}/**`, async route => {
+    if (route.request().resourceType() !== 'document') return route.continue()
+    const response = await route.fetch()
+    await route.fulfill({ response, headers: { ...response.headers(), 'content-security-policy': CSP } })
   })
   // Google Fonts may be unreachable in CI; don't let it block rendering.
   await page.route('https://fonts.googleapis.com/**', route => route.fulfill({ status: 200, contentType: 'text/css', body: '' }))
@@ -117,7 +138,7 @@ try {
     await history.scrollIntoViewIfNeeded()
     await shot(page, '04b-change-history')
     await page.getByRole('button', { name: 'Update Status' }).click()
-    const options = await page.locator('select').filter({ hasText: 'Delivered' }).first().locator('option').allTextContents()
+    const options = await page.getByRole('dialog').locator('[role=radiogroup]').allTextContents()
     if (!options.some(text => /Delivered/.test(text)) || !options.some(text => /In Customs|Customs/.test(text))) throw new Error(`staff cannot choose every status: ${options.join(', ')}`)
     await page.keyboard.press('Escape')
     await backend.q("select set_config('request.jwt.claim.sub', '', false)")
@@ -144,6 +165,24 @@ try {
     await shot(page, '05-customers')
   })
 
+  await step('clicking a customer name opens their profile with shipments, money owed and documents', async () => {
+    await page.locator('main table').getByTitle('Open customer profile').filter({ hasText: 'Demo Customer One' }).first().click()
+    await page.getByText('Amount owed').waitFor()
+    const text = await page.locator('main').innerText()
+    if (!/TSC-CUS-0001/.test(text)) throw new Error('customer number not on profile')
+    if (!/TSC-SHP-\d{8}-0001/.test(text)) throw new Error('customer shipment not listed')
+    await shot(page, '05b-customer-profile')
+    await page.getByRole('button', { name: /^Documents/ }).last().click()
+    await page.locator('main').getByText('Invoice', { exact: true }).first().waitFor()
+    await page.waitForTimeout(300)
+    await shot(page, '05c-customer-documents')
+    await page.getByRole('button', { name: /^Payments/ }).last().click()
+    await page.locator('main').getByText(/TSC-RCP-\d{8}-0001/).first().waitFor()
+    await page.waitForTimeout(300)
+    await shot(page, '05d-customer-payments')
+    await nav('Customers')
+  })
+
   await step('new customer can be registered and gets the next TSC-CUS number', async () => {
     await page.getByRole('button', { name: /add customer|new customer/i }).first().click()
     const dialog = page.getByRole('dialog')
@@ -161,6 +200,21 @@ try {
     await city.selectOption({ index: 1 })
     await dialog.getByRole('button', { name: /save|add|create/i }).last().click()
     await page.getByText('TSC-CUS-0003').first().waitFor({ timeout: 8000 })
+  })
+
+  await step('customers are listed A–Z by default and can be sorted Z–A, newest or oldest', async () => {
+    const contacts = async () => (await page.locator('main table tbody tr td:nth-child(2) > div:first-child').allInnerTexts()).map(text => text.trim()).filter(Boolean)
+    const sort = page.getByLabel('Sort customers')
+    if (await sort.inputValue() !== 'name-asc') throw new Error('default sort is not Name A–Z')
+    const az = await contacts()
+    if (az.join('|') !== 'Demo Customer One|Demo Customer Three|Demo Customer Two') throw new Error(`A–Z order: ${az.join(', ')}`)
+    await shot(page, '05e-customers-a-z')
+    await sort.selectOption('name-desc')
+    const za = await contacts()
+    if (za.join('|') !== 'Demo Customer Two|Demo Customer Three|Demo Customer One') throw new Error(`Z–A order: ${za.join(', ')}`)
+    await sort.selectOption('newest')
+    if ((await contacts())[0] !== 'Demo Customer Three') throw new Error('newest first is wrong')
+    await sort.selectOption('name-asc')
   })
 
   await step('payments page lists TSC-RCP receipts', async () => {
@@ -307,6 +361,195 @@ try {
     await download.saveAs(path.join(outDir, 'payment-receipt.pdf'))
   })
 
+  const openShipment = async number => {
+    await nav('Shipments')
+    await page.locator('main').getByText(new RegExp(`TSC-SHP-\\d{8}-${number}`)).first().click()
+    await page.getByText('Status & Audit Timeline').waitFor()
+  }
+  const changeStatus = async (label, fill) => {
+    await page.getByTestId('timeline-status-button').click()
+    const dialog = page.getByRole('dialog', { name: 'Change Shipment Status' })
+    await dialog.getByRole('radio', { name: label, exact: true }).click()
+    if (fill) await fill(dialog)
+    await dialog.getByRole('button', { name: 'Update Status' }).click()
+    await page.getByText(`Status updated to “${label}”`).waitFor({ timeout: 8000 })
+    await dialog.waitFor({ state: 'detached' })
+  }
+
+  await step('clicking the status in the timeline changes In Transit to In Customs and records who and when', async () => {
+    const [first] = await backend.q("select id from public.shipments where tracking_number like 'TSC-SHP-%-0001'")
+    await backend.q("select set_config('app.status_transition_authorized', 'true', false)")
+    await backend.q("update public.shipments set status = 'ON_TRANSIT' where id = $1", [first.id])
+    await page.reload()
+    await page.locator('aside').getByRole('button', { name: 'Shipments', exact: true }).waitFor({ timeout: 15000 })
+    await openShipment('0001')
+    await page.getByTestId('timeline-status-button').getByText('On Transit to Tanzania').waitFor()
+    await page.getByTestId('timeline-status-button').click()
+    await page.waitForTimeout(300)
+    await shot(page, '16a-status-choices')
+    await page.keyboard.press('Escape')
+    const before = Date.now()
+    await changeStatus('In Customs', async dialog => {
+      await dialog.getByLabel('Customs Type').selectOption('SEA_PORT')
+      await dialog.getByPlaceholder('Staff-only note; never shown publicly').fill('Agent informed')
+    })
+    const timeline = page.getByRole('list', { name: 'Status and audit history' })
+    await timeline.getByText('from On Transit to Tanzania').first().waitFor()
+    await timeline.getByText('Demo Administrator').first().waitFor()
+    await page.getByTestId('timeline-status-button').getByText('In Customs').waitFor()
+    const [row] = await backend.q("select previous_status, new_status, changed_by, changed_by_name, changed_at, internal_note from public.shipment_status_history where shipment_id = $1 and new_status = 'IN_CUSTOMS'", [first.id])
+    if (row.previous_status !== 'ON_TRANSIT' || row.changed_by !== ADMIN_ID || row.changed_by_name !== 'Demo Administrator' || row.internal_note !== 'Agent informed')
+      throw new Error(`wrong history: ${JSON.stringify(row)}`)
+    if (Math.abs(new Date(row.changed_at).getTime() - before) > 60_000) throw new Error('wrong time')
+    await shot(page, '16b-status-in-customs')
+  })
+
+  await step('the shipment can then be marked Delivered without reloading', async () => {
+    await changeStatus('Customs Cleared')
+    await changeStatus('Arrived at Tanzania Office')
+    await changeStatus('Delivered', async dialog => {
+      await dialog.getByLabel('Recipient Name').fill('Synthetic Collector')
+    })
+    await page.getByText('Delivery Confirmation').first().waitFor()
+    const statuses = (await backend.q("select new_status from public.shipment_status_history where shipment_id in (select id from public.shipments where tracking_number like 'TSC-SHP-%-0001') order by changed_at, id")).map(row => row.new_status)
+    if (statuses.slice(-4).join(',') !== 'IN_CUSTOMS,CUSTOMS_CLEARED,ARRIVED,DELIVERED') throw new Error(`timeline: ${statuses.join(',')}`)
+    await shot(page, '16c-status-delivered')
+  })
+
+  const jpg = Buffer.from('/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////wgALCAABAAEBAREA/8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQABPxA=', 'base64')
+  const pdf = Buffer.from('%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj 2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj 3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 200 200]>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF\n')
+  const recordPayment = async (amount, file, expectedAttachments) => {
+    await page.getByRole('button', { name: 'Record Payment' }).first().click()
+    const dialog = page.getByRole('dialog', { name: 'Record Payment' })
+    await dialog.locator('input[type=number]').fill(String(amount))
+    await dialog.getByPlaceholder('e.g. M-Pesa or bank reference').fill(`REF-${amount}`)
+    await dialog.getByTestId('payment-receipt-input').setInputFiles(file)
+    await dialog.getByText(file.name).waitFor()
+    if (file.mimeType === 'image/jpeg') await dialog.getByAltText('Receipt preview').waitFor()
+    await shot(page, `17-payment-with-${file.name.split('.').pop()}`)
+    await Promise.all([page.waitForEvent('download', { timeout: 15000 }).catch(() => null), dialog.getByRole('button', { name: 'Record & Print Receipt' }).click()])
+    const deadline = Date.now() + 15000
+    while ((await backend.q('select count(*)::int n from public.payment_attachments'))[0].n < expectedAttachments) {
+      if (Date.now() > deadline) throw new Error('receipt was not attached')
+      await page.waitForTimeout(250)
+    }
+    await page.getByText('Proof of payment attached.').first().waitFor({ timeout: 10000 })
+  }
+
+  await step('a payment is recorded with a JPG receipt and another with a PDF receipt', async () => {
+    await openShipment('0002')
+    await recordPayment(40, { name: 'mpesa-slip.jpg', mimeType: 'image/jpeg', buffer: jpg }, 1)
+    await recordPayment(30, { name: 'bank-slip.pdf', mimeType: 'application/pdf', buffer: pdf }, 2)
+    const rows = await backend.q("select attachment.mime_type, attachment.file_name, payment.note from public.payment_attachments attachment join public.payment_records payment on payment.id = attachment.payment_id order by attachment.uploaded_at")
+    if (rows.map(row => row.mime_type).join(',') !== 'image/jpeg,application/pdf') throw new Error(`attachments: ${JSON.stringify(rows)}`)
+    if (!rows[0].note.includes('Ref: REF-40')) throw new Error('reference not saved')
+    const stored = [...backend.files.keys()].filter(key => key.startsWith('payment-receipts/'))
+    if (stored.length !== 2) throw new Error(`stored files: ${stored.join(', ')}`)
+  })
+
+  await step('the receipt can be previewed and downloaded from the payment', async () => {
+    await page.getByRole('button', { name: 'Receipt', exact: true }).first().click()
+    const dialog = page.getByRole('dialog', { name: /Proof of Payment/ })
+    await dialog.locator('img, iframe').first().waitFor()
+    await shot(page, '17c-receipt-preview')
+    const [download] = await Promise.all([page.waitForEvent('download', { timeout: 10000 }), dialog.getByRole('link', { name: 'Download' }).click()])
+    if (!/slip\.(jpg|pdf)$/.test(download.suggestedFilename())) throw new Error(`file name ${download.suggestedFilename()}`)
+    await page.keyboard.press('Escape')
+  })
+
+  let sharedLink = ''
+  await step('an invoice is shared by email with the PDF attached', async () => {
+    await page.getByRole('button', { name: 'Share Documents' }).click()
+    const dialog = page.getByRole('dialog', { name: 'Share Document' })
+    await dialog.getByRole('tab', { name: /Email/ }).click()
+    await dialog.getByPlaceholder('customer@example.com').fill('customer.two@example.test')
+    const subject = await dialog.locator('input').nth(1).inputValue()
+    if (!/^Invoice TSC-INV-\d{8}-0002/.test(subject)) throw new Error(`subject: ${subject}`)
+    await shot(page, '18a-share-email')
+    await dialog.getByRole('button', { name: 'Send Email' }).click()
+    await page.getByText(/emailed to customer\.two@example\.test/).waitFor({ timeout: 15000 })
+    const sent = backend.sentEmails.at(-1)
+    if (!sent || sent.to !== 'customer.two@example.test' || sent.bytes < 2000 || !/\?document=[0-9a-f]{64}/.test(sent.message)) throw new Error(`email: ${JSON.stringify(sent)}`)
+    const [share] = await backend.q("select channel, email_status, recipient, created_by_name from public.document_shares order by created_at desc limit 1")
+    if (share.channel !== 'EMAIL' || share.email_status !== 'SENT') throw new Error(`share: ${JSON.stringify(share)}`)
+  })
+
+  await step('an invoice is shared on WhatsApp with a secure link to the customer number', async () => {
+    const dialog = page.getByRole('dialog', { name: 'Share Document' })
+    await dialog.getByRole('tab', { name: /WhatsApp/ }).click()
+    const phone = dialog.getByPlaceholder('+255 7xx xxx xxx')
+    if (!(await phone.inputValue()).includes('700 000 002')) throw new Error('customer phone not used')
+    await page.context().route('https://wa.me/**', route => route.fulfill({ status: 200, contentType: 'text/html', body: '<p>WhatsApp</p>' }))
+    const [popup] = await Promise.all([page.context().waitForEvent('page'), dialog.getByRole('button', { name: 'Open WhatsApp' }).click()])
+    await popup.waitForURL(/wa\.me/, { timeout: 15000 })
+    const url = new URL(popup.url())
+    if (url.pathname !== '/255700000002') throw new Error(`number: ${url.pathname}`)
+    const text = url.searchParams.get('text') ?? ''
+    const match = /(http:\/\/localhost:\d+\/\?document=[0-9a-f]{64})/.exec(text)
+    if (!match || !/Ankara \(Invoice\) yako TSC-INV-\d{8}-0002/.test(text)) throw new Error(`message: ${text}`)
+    sharedLink = match[1]
+    await popup.close()
+    await dialog.getByText('Shared links for').waitFor()
+    await shot(page, '18b-share-whatsapp')
+  })
+
+  await step('the shared link opens and downloads the PDF without signing in, and stops after it is revoked', async () => {
+    const { context: guest, page: visitor } = await newPage({ width: 390, height: 844 })
+    await visitor.goto(sharedLink)
+    await visitor.getByTestId('shared-document-number').getByText(/TSC-INV-\d{8}-0002/).waitFor({ timeout: 15000 })
+    await visitor.screenshot({ path: path.join(outDir, '18c-shared-document-phone.png') })
+    const [download] = await Promise.all([visitor.waitForEvent('download'), visitor.getByRole('link', { name: 'Download PDF' }).click()])
+    const file = path.join(outDir, 'shared-invoice.pdf')
+    await download.saveAs(file)
+    if (fs.statSync(file).size < 2000 || !fs.readFileSync(file).subarray(0, 4).equals(Buffer.from('%PDF'))) throw new Error('shared file is not the PDF')
+    const dialog = page.getByRole('dialog', { name: 'Share Document' })
+    await dialog.getByRole('button', { name: 'Revoke' }).first().click()
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Revoke' }).click()
+    await page.getByText('Link revoked.').waitFor()
+    await visitor.goto(sharedLink)
+    await visitor.getByText(/withdrawn/).waitFor({ timeout: 10000 })
+    await visitor.goto(sharedLink.replace(/[0-9a-f]{8}$/, '00000000'))
+    await visitor.getByText('This document link is not valid.').waitFor({ timeout: 10000 })
+    await guest.close()
+    await page.keyboard.press('Escape')
+  })
+
+  await step('dashboard shows money owed and collected, per currency', async () => {
+    await nav('Dashboard')
+    await page.getByText('Owed by customers').waitFor()
+    const text = await page.locator('main').innerText()
+    if (!/Collected today/.test(text) || !/Unpaid Shipments/.test(text)) throw new Error('money cards missing')
+    await shot(page, '13-dashboard-money')
+  })
+
+  await step('shipments, payments and customers download as CSV', async () => {
+    for (const [screen, label] of [['Shipments', 'Download Excel (CSV)'], ['Payments', 'Download CSV'], ['Customers', 'Download CSV']]) {
+      await nav(screen)
+      const [download] = await Promise.all([page.waitForEvent('download', { timeout: 15000 }), page.getByRole('button', { name: label }).first().click()])
+      const file = path.join(outDir, `${screen.toLowerCase()}.csv`)
+      await download.saveAs(file)
+      if (!/TSC-/.test(fs.readFileSync(file, 'utf8'))) throw new Error(`${screen} CSV has no TSC numbers`)
+    }
+  })
+
+  await step('customer statement PDF opens from the customer profile', async () => {
+    await nav('Customers')
+    await page.locator('main table').getByTitle('Open customer profile').filter({ hasText: 'Demo Customer One' }).first().click()
+    await page.getByRole('button', { name: 'Statement (PDF)' }).click()
+    await page.getByText(/Statement · /).first().waitFor({ timeout: 15000 })
+    await shot(page, '14-customer-statement')
+    const [download] = await Promise.all([page.waitForEvent('download', { timeout: 15000 }), page.getByRole('button', { name: 'Download' }).first().click()])
+    await download.saveAs(path.join(outDir, 'customer-statement.pdf'))
+    if (fs.statSync(path.join(outDir, 'customer-statement.pdf')).size < 2000) throw new Error('statement PDF is unexpectedly small')
+    await page.getByRole('button', { name: 'Close' }).first().click()
+  })
+
+  await step('activity log lists who did what', async () => {
+    await nav('Activity Log')
+    await page.getByText(/by Demo Administrator|No activity found/).first().waitFor({ timeout: 15000 })
+    await shot(page, '15-activity-log')
+  })
+
   await step('collapsed sidebar shows the logo mark', async () => {
     await page.getByRole('button', { name: 'Collapse navigation' }).click()
     await page.waitForTimeout(400)
@@ -351,8 +594,10 @@ try {
 }
 
 // The 401 comes from the deliberate wrong-password check.
-const relevantErrors = consoleErrors.filter(e => !/fonts\.googleapis|favicon|Failed to load resource.*(404|401)/.test(e))
+const relevantErrors = consoleErrors.filter(e => !/fonts\.googleapis|favicon|Failed to load resource.*(404|401|410)/.test(e))
 fs.writeFileSync(path.join(outDir, 'results.json'), JSON.stringify({ results, consoleErrors: relevantErrors }, null, 2))
+const cspViolations = relevantErrors.filter(e => /Content Security Policy/i.test(e))
+record('no Content-Security-Policy violations', cspViolations.length === 0, cspViolations[0] ?? '')
 const failed = results.filter(r => !r.ok)
 console.log(`\n${results.length - failed.length}/${results.length} browser checks passed; ${relevantErrors.length} console errors`)
 if (relevantErrors.length) console.log(relevantErrors.slice(0, 10).join('\n'))

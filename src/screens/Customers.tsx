@@ -1,16 +1,25 @@
 import { useState, useMemo } from 'react'
 import { useAppStore } from '../store/useAppStore'
-import { useAuthStore, canAccess } from '../store/useAuthStore'
+import { useAuthStore, canUser } from '../store/useAuthStore'
 import Modal from '../components/Modal'
 import ConfirmDialog from '../components/ConfirmDialog'
 import TypedConfirmDialog from '../components/TypedConfirmDialog'
 import PageHeader from '../components/PageHeader'
+import Pager, { usePaged } from '../components/Pager'
+import { downloadCsv } from '../lib/csv'
+import { businessToday } from '../lib/businessDate'
+import CustomerLink from '../components/CustomerLink'
+import { useLocalStorage } from '../lib/useLocalStorage'
+import { CUSTOMER_SORT_OPTIONS, isCustomerSort, sortCustomers } from '../lib/customerSort'
+import type { CustomerSort } from '../lib/customerSort'
 import { TANZANIA_CITIES } from '../types'
 import type { Customer } from '../types'
 import toast from 'react-hot-toast'
 import type { Screen } from '../App'
 
 interface Props { onNavigate: (s: Screen, id?: string) => void }
+
+const KNOWN_CITIES: string[] = TANZANIA_CITIES.filter(city => city !== 'Other')
 
 const BLANK: Omit<Customer, 'id' | 'createdAt' | 'updatedAt'> = {
   name: '', company: '', phone: '', email: '', address: '', city: '', notes: '',
@@ -19,12 +28,14 @@ const BLANK: Omit<Customer, 'id' | 'createdAt' | 'updatedAt'> = {
 export default function Customers({ onNavigate }: Props) {
   const { customers, shipments, addCustomer, updateCustomer, deleteCustomer, archiveCustomer, unarchiveCustomer } = useAppStore()
   const currentUser = useAuthStore(s => s.currentUser)
-  const canDelete = canAccess(currentUser?.role, 'customer.delete')
-  const canArchive = canAccess(currentUser?.role, 'customer.archive')
+  const canDelete = canUser(currentUser, 'customer.delete')
+  const canArchive = canUser(currentUser, 'customer.archive')
 
   const [q, setQ] = useState('')
   const [cityFilter, setCityFilter] = useState('')
   const [showArchived, setShowArchived] = useState(false)
+  const [storedSort, setSort] = useLocalStorage<CustomerSort>('tsc.customers.sort', 'name-asc')
+  const sort: CustomerSort = isCustomerSort(storedSort) ? storedSort : 'name-asc'
   const [modal, setModal] = useState<null | 'add' | 'edit'>(null)
   const [editing, setEditing] = useState<Customer | null>(null)
   const [form, setForm] = useState<typeof BLANK>({ ...BLANK })
@@ -32,6 +43,7 @@ export default function Customers({ onNavigate }: Props) {
   const [deleteTarget, setDeleteTarget] = useState<Customer | null>(null)
   const [archiveTarget, setArchiveTarget] = useState<Customer | null>(null)
   const [archiveBusy, setArchiveBusy] = useState(false)
+  const [cityOther, setCityOther] = useState(false)
 
   const filtered = useMemo(() => {
     let list = showArchived ? customers : customers.filter(c => !c.archivedAt)
@@ -47,30 +59,31 @@ export default function Customers({ onNavigate }: Props) {
       )
     }
     if (cityFilter) list = list.filter(c => c.city === cityFilter)
-    return [...list].sort((a, b) => b.createdAt.localeCompare(a.createdAt))
-  }, [customers, q, cityFilter])
+    return sortCustomers(list, sort)
+  }, [customers, q, cityFilter, showArchived, sort])
 
   function validate(f: typeof BLANK) {
     const e: Partial<typeof BLANK> = {}
     if (!f.name.trim()) e.name = 'Name required'
-    if (!f.company.trim()) e.company = 'Company required'
     if (!f.phone.trim()) e.phone = 'Phone required'
     if (!f.city) e.city = 'City required'
     return e
   }
 
-  function openAdd() { setForm({ ...BLANK }); setErrors({}); setModal('add') }
-  function openEdit(c: Customer) { setEditing(c); setForm({ name: c.name, company: c.company, phone: c.phone, email: c.email, address: c.address, city: c.city, notes: c.notes || '' }); setErrors({}); setModal('edit') }
+  function openAdd() { setEditing(null); setForm({ ...BLANK }); setCityOther(false); setErrors({}); setModal('add') }
+  function openEdit(c: Customer) { setEditing(c); setCityOther(Boolean(c.city) && !KNOWN_CITIES.includes(c.city)); setForm({ name: c.name, company: c.company, phone: c.phone, email: c.email, address: c.address, city: c.city, notes: c.notes || '' }); setErrors({}); setModal('edit') }
 
   async function handleSave() {
     const e = validate(form)
     if (Object.keys(e).length) { setErrors(e); return }
+    // Individuals have no company: their name is used wherever a company name is shown.
+    const toSave = { ...form, name: form.name.trim(), company: form.company.trim() || form.name.trim(), city: form.city.trim() }
     try {
       if (modal === 'add') {
-        await addCustomer({ ...form, })
+        await addCustomer(toSave)
         toast.success('Customer added successfully')
       } else if (editing) {
-        await updateCustomer(editing.id, { ...form })
+        await updateCustomer(editing.id, toSave)
         toast.success('Customer updated')
       }
       setModal(null)
@@ -117,25 +130,45 @@ export default function Customers({ onNavigate }: Props) {
 
   const set = (k: keyof typeof BLANK, v: string) => setForm(f => ({ ...f, [k]: v }))
 
-  const shipmentCountFor = (id: string) => shipments.filter(s => s.customerId === id).length
+  const shipmentCounts = useMemo(() => {
+    const counts = new Map<string, number>()
+    for (const shipment of shipments) counts.set(shipment.customerId, (counts.get(shipment.customerId) ?? 0) + 1)
+    return counts
+  }, [shipments])
+  const shipmentCountFor = (id: string) => shipmentCounts.get(id) ?? 0
+  const cityOptions = useMemo(() => [...new Set([...KNOWN_CITIES, ...customers.map(c => c.city).filter(Boolean)])].sort(), [customers])
+  const paged = usePaged(filtered, [q, cityFilter, showArchived, sort])
+  const canExport = canUser(currentUser, 'reports.export_csv')
+  function exportCustomers() {
+    downloadCsv(`customers_${businessToday()}`, ['Customer No', 'Company', 'Contact', 'Phone', 'Email', 'City', 'Address', 'Shipments', 'Archived', 'Notes'],
+      filtered.map(c => [c.customerCode, c.company, c.name, c.phone, c.email, c.city, c.address, shipmentCountFor(c.id), c.archivedAt ? 'Yes' : '', c.notes]))
+  }
+  // Warn before saving a second customer with the same phone number.
+  const phoneKey = (phone: string) => phone.replace(/\D/g, '').slice(-9)
+  const duplicatePhone = modal && phoneKey(form.phone).length >= 7
+    ? customers.find(c => c.id !== editing?.id && phoneKey(c.phone) === phoneKey(form.phone))
+    : undefined
 
   return (
     <div className="app-page">
       <PageHeader
         title="Customers"
         description={`${filtered.length} of ${customers.length} customers`}
-        action={<button onClick={openAdd} className="primary-button gap-2"><PlusIcon /> Add Customer</button>}
+        action={<div className="flex flex-wrap gap-2">{canExport && filtered.length > 0 && <button onClick={exportCustomers} className="secondary-button">Download CSV</button>}<button onClick={openAdd} className="primary-button gap-2"><PlusIcon /> Add Customer</button></div>}
       />
 
       {/* Filters */}
-      <div className="mb-5 grid gap-3 sm:grid-cols-[1fr_auto]">
+      <div className="mb-5 grid gap-3 sm:grid-cols-[1fr_auto_auto]">
         <div className="relative min-w-0">
           <SearchIcon className="absolute left-3 top-1/2 -translate-y-1/2 size-3.5 text-slate-400" />
           <input value={q} onChange={e => setQ(e.target.value)} placeholder="Search name, company, phone…" className="form-input pl-8" />
         </div>
         <select value={cityFilter} onChange={e => setCityFilter(e.target.value)} className="form-input sm:w-auto">
           <option value="">All Cities</option>
-          {TANZANIA_CITIES.filter(c => c !== 'Other').map(c => <option key={c} value={c}>{c}</option>)}
+          {cityOptions.map(c => <option key={c} value={c}>{c}</option>)}
+        </select>
+        <select value={sort} onChange={e => setSort(isCustomerSort(e.target.value) ? e.target.value : 'name-asc')} aria-label="Sort customers" className="form-input sm:w-auto">
+          {CUSTOMER_SORT_OPTIONS.map(option => <option key={option.value} value={option.value}>Sort: {option.label}</option>)}
         </select>
       </div>
       <label className="mb-5 -mt-2 flex items-center gap-2 text-xs text-slate-500">
@@ -161,22 +194,22 @@ export default function Customers({ onNavigate }: Props) {
               {filtered.length === 0 && (
                 <tr><td colSpan={6} className="text-center py-12 text-slate-400 text-sm">No customers found.</td></tr>
               )}
-              {filtered.map(c => {
+              {paged.visible.map(c => {
                 const hasShipments = shipmentCountFor(c.id) > 0
                 return (
                 <tr key={c.id} className={`hover:bg-slate-50 transition-colors ${c.archivedAt ? 'opacity-60' : ''}`}>
                   <td className="px-5 py-3.5">
-                    <div className="font-semibold text-slate-800">{c.company}{c.archivedAt && <span className="ml-2 rounded bg-slate-200 px-1.5 py-0.5 text-[10px] font-bold text-slate-600" title={c.archivedReason}>ARCHIVED</span>}</div>{c.customerCode && <div className="mt-0.5 font-mono text-[11px] font-semibold text-navy-700">{c.customerCode}</div>}
+                    <div className="font-semibold text-slate-800"><CustomerLink customerId={c.id} onNavigate={onNavigate}>{c.company || c.name}</CustomerLink>{c.archivedAt && <span className="ml-2 rounded bg-slate-200 px-1.5 py-0.5 text-[10px] font-bold text-slate-600" title={c.archivedReason}>ARCHIVED</span>}</div>{c.customerCode && <div className="mt-0.5 font-mono text-[11px] font-semibold text-navy-700">{c.customerCode}</div>}
                     <div className="text-xs text-slate-400 mt-0.5">{c.address}</div>
                   </td>
                   <td className="px-4 py-3.5">
-                    <div className="text-slate-700">{c.name}</div>
+                    <div className="text-slate-700"><CustomerLink customerId={c.id} onNavigate={onNavigate}>{c.name}</CustomerLink></div>
                     <div className="text-xs text-slate-400">{c.email}</div>
                   </td>
                   <td className="px-4 py-3.5 text-slate-600">{c.city}</td>
                   <td className="px-4 py-3.5 font-mono text-xs text-slate-600">{c.phone}</td>
                   <td className="px-4 py-3.5 text-center">
-                    <button onClick={() => onNavigate('dashboard')} className="inline-flex items-center justify-center size-7 rounded-full bg-slate-100 text-slate-700 text-xs font-bold hover:bg-navy-100 transition-colors">
+                    <button onClick={() => onNavigate('customer-detail', c.id)} title="Open customer profile" className="inline-flex items-center justify-center size-7 rounded-full bg-slate-100 text-slate-700 text-xs font-bold hover:bg-navy-100 transition-colors">
                       {shipmentCountFor(c.id)}
                     </button>
                   </td>
@@ -210,11 +243,11 @@ export default function Customers({ onNavigate }: Props) {
         </div>
         <div className="divide-y divide-slate-100 md:hidden">
           {filtered.length === 0 && <p className="px-4 py-10 text-center text-sm text-slate-400">No customers found.</p>}
-          {filtered.map(customer => {
+          {paged.visible.map(customer => {
             const hasShipments = shipmentCountFor(customer.id) > 0
             return (
             <article key={customer.id} className={`mobile-data-card m-3 p-4 ${customer.archivedAt ? 'opacity-60' : ''}`}>
-              <div className="flex items-start justify-between gap-3"><div className="min-w-0"><h2 className="truncate font-bold text-slate-900">{customer.company}{customer.archivedAt && <span className="ml-2 rounded bg-slate-200 px-1.5 py-0.5 text-[10px] font-bold text-slate-600" title={customer.archivedReason}>ARCHIVED</span>}</h2>{customer.customerCode && <p className="mt-0.5 font-mono text-[11px] font-semibold text-navy-700">{customer.customerCode}</p>}<p className="mt-0.5 text-sm text-slate-600">{customer.name}</p><a href={`tel:${customer.phone}`} className="mt-1 block min-h-11 py-2 font-mono text-sm text-navy-700">{customer.phone}</a></div><span className="shrink-0 rounded-full bg-slate-100 px-2.5 py-1 text-xs font-bold text-slate-700">{shipmentCountFor(customer.id)} shipments</span></div>
+              <div className="flex items-start justify-between gap-3"><div className="min-w-0"><h2 className="truncate font-bold text-slate-900"><CustomerLink customerId={customer.id} onNavigate={onNavigate} className="min-h-11">{customer.company || customer.name}</CustomerLink>{customer.archivedAt && <span className="ml-2 rounded bg-slate-200 px-1.5 py-0.5 text-[10px] font-bold text-slate-600" title={customer.archivedReason}>ARCHIVED</span>}</h2>{customer.customerCode && <p className="mt-0.5 font-mono text-[11px] font-semibold text-navy-700">{customer.customerCode}</p>}<p className="mt-0.5 text-sm text-slate-600">{customer.name}</p><a href={`tel:${customer.phone}`} className="mt-1 block min-h-11 py-2 font-mono text-sm text-navy-700">{customer.phone}</a></div><button onClick={() => onNavigate('customer-detail', customer.id)} className="shrink-0 rounded-full bg-slate-100 px-2.5 py-1 text-xs font-bold text-slate-700">{shipmentCountFor(customer.id)} shipments</button></div>
               <div className="mt-2 flex items-center justify-between gap-2 text-xs text-slate-500"><span>{customer.city}</span><span className="truncate">{customer.email}</span></div>
               <div className="mt-3 grid grid-cols-2 gap-2">
                 <button onClick={() => openEdit(customer)} className="secondary-button min-h-11">Edit</button>
@@ -227,6 +260,7 @@ export default function Customers({ onNavigate }: Props) {
             )
           })}
         </div>
+        <Pager {...paged} />
       </div>
 
       {/* Add/Edit Modal */}
@@ -235,22 +269,29 @@ export default function Customers({ onNavigate }: Props) {
           <Row label="Contact Name" required error={errors.name}>
             <input value={form.name} onChange={e => set('name', e.target.value)} placeholder="Full name" className={fi(!!errors.name)} />
           </Row>
-          <Row label="Company / Business Name" required error={errors.company}>
-            <input value={form.company} onChange={e => set('company', e.target.value)} placeholder="Company name" className={fi(!!errors.company)} />
+          <Row label="Company / Business Name (optional)" error={errors.company}>
+            <input value={form.company} onChange={e => set('company', e.target.value)} placeholder="Leave blank for an individual" className={fi(!!errors.company)} />
           </Row>
           <div className="grid gap-3 sm:grid-cols-2">
             <Row label="Phone" required error={errors.phone}>
               <input type="tel" value={form.phone} onChange={e => set('phone', e.target.value)} placeholder="+255 7XX XXX XXX" className={fi(!!errors.phone)} />
+              {duplicatePhone && <p className="mt-1 text-xs text-amber-700">This number is already used by {duplicatePhone.company || duplicatePhone.name}{duplicatePhone.customerCode ? ` (${duplicatePhone.customerCode})` : ''}. Check you are not adding the same customer twice.</p>}
             </Row>
             <Row label="Email">
               <input type="email" value={form.email} onChange={e => set('email', e.target.value)} placeholder="email@example.com" className={fi(false)} />
             </Row>
           </div>
           <Row label="City / Destination" required error={errors.city}>
-            <select value={form.city} onChange={e => set('city', e.target.value)} className={fi(!!errors.city)}>
+            <select value={cityOther ? 'Other' : form.city} onChange={e => {
+              const other = e.target.value === 'Other'
+              setCityOther(other)
+              set('city', other ? '' : e.target.value)
+            }} className={fi(!!errors.city && !cityOther)}>
               <option value="">Select city…</option>
-              {TANZANIA_CITIES.map(c => <option key={c} value={c}>{c}</option>)}
+              {KNOWN_CITIES.map(c => <option key={c} value={c}>{c}</option>)}
+              <option value="Other">Other city or country…</option>
             </select>
+            {cityOther && <input value={form.city} onChange={e => set('city', e.target.value)} placeholder="e.g. Lusaka, Zambia" className={`mt-2 ${fi(!!errors.city)}`} autoFocus />}
           </Row>
           <Row label="Address">
             <input value={form.address} onChange={e => set('address', e.target.value)} placeholder="Street address" className={fi(false)} />

@@ -16,6 +16,8 @@ export const BRAND = {
   code: 'TSC',
   storagePrefix: 'tsc',
   website: 'https://www.twigastarcargo.com',
+  /** Public address of this app, used for links when it runs inside the native app shells. */
+  appUrl: 'https://app.twigastarcargo.com',
   colors: {
     primary: '#223A72', // logo blue
     secondary: '#E81C24', // logo red

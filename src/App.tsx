@@ -9,7 +9,6 @@ import { useShipmentDraftStore } from './store/useShipmentDraftStore'
 import Login from './screens/Login'
 import RequiredPasswordChange from './screens/RequiredPasswordChange'
 import { useLocalStorage } from './lib/useLocalStorage'
-import DocumentsDrawer from './components/DocumentsDrawer'
 import Avatar from './components/Avatar'
 import MyProfileModal from './components/MyProfileModal'
 import { BRAND } from './config/brand.ts'
@@ -17,15 +16,19 @@ import { applyBrandTheme } from './lib/theme'
 import { hasPermission, type PermissionCode } from './lib/permissions'
 import type { ShipmentStatus } from './types'
 
+// The documents drawer pulls in the PDF library, so it loads the first time it is opened.
+const DocumentsDrawer = lazy(() => import('./components/DocumentsDrawer'))
 const Dashboard = lazy(() => import('./screens/Dashboard'))
 const Shipments = lazy(() => import('./screens/Shipments'))
 const CreateShipment = lazy(() => import('./screens/CreateShipment'))
 const ShipmentDetail = lazy(() => import('./screens/ShipmentDetail'))
 const PublicTracking = lazy(() => import('./screens/PublicTracking'))
+const SharedDocument = lazy(() => import('./screens/SharedDocument'))
 const PackingList = lazy(() => import('./screens/PackingList'))
 const ScanItem = lazy(() => import('./screens/ScanItem'))
 const ItemDetails = lazy(() => import('./screens/ItemDetails'))
 const Customers = lazy(() => import('./screens/Customers'))
+const CustomerProfile = lazy(() => import('./screens/CustomerProfile'))
 const Storage = lazy(() => import('./screens/Storage'))
 const Payments = lazy(() => import('./screens/Payments'))
 const Expenses = lazy(() => import('./screens/Expenses'))
@@ -34,6 +37,7 @@ const AgentConnections = lazy(() => import('./screens/AgentConnections'))
 const StaffRoles = lazy(() => import('./screens/StaffRoles'))
 const FinancialReports = lazy(() => import('./screens/FinancialReports'))
 const CustomerReviews = lazy(() => import('./screens/CustomerReviews'))
+const ActivityLog = lazy(() => import('./screens/ActivityLog'))
 
 function FolderOpenIcon() {
   return <svg className="size-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 19a2 2 0 01-2-2V7a2 2 0 012-2h4l2 2h4a2 2 0 012 2v1M5 19h14a2 2 0 002-2v-5a2 2 0 00-2-2H9a2 2 0 00-2 2v5a2 2 0 01-2 2z" /></svg>
@@ -49,6 +53,7 @@ export type Screen =
   | 'scan-item'
   | 'item-detail'
   | 'customers'
+  | 'customer-detail'
   | 'storage'
   | 'payments'
   | 'expenses'
@@ -57,6 +62,7 @@ export type Screen =
   | 'settings'
   | 'agents'
   | 'reviews'
+  | 'activity'
 
 const NAV_ITEMS = [
   { id: 'dashboard', label: 'Dashboard', icon: GridIcon, screen: 'dashboard' as Screen, permission: 'dashboard.view' as PermissionCode },
@@ -73,6 +79,7 @@ const NAV_ITEMS = [
   { id: 'staff', label: 'Staff Management', icon: ShieldIcon, screen: 'staff' as Screen, permission: 'staff.view' as PermissionCode },
   { id: 'settings', label: 'Company Settings', icon: CogIcon, screen: 'settings' as Screen, permission: 'settings.view' as PermissionCode },
   { id: 'agents', label: 'Agents & Approvals', icon: ShieldIcon, screen: 'agents' as Screen, permission: 'payments.view' as PermissionCode },
+  { id: 'activity', label: 'Activity Log', icon: ListIcon, screen: 'activity' as Screen, permission: 'reports.view' as PermissionCode, managersOnly: true },
 ]
 
 const SCREEN_PERMISSIONS: Partial<Record<Screen, PermissionCode>> = {
@@ -81,6 +88,7 @@ const SCREEN_PERMISSIONS: Partial<Record<Screen, PermissionCode>> = {
   'create-shipment': 'shipments.create',
   'shipment-detail': 'shipments.view',
   customers: 'customers.view',
+  'customer-detail': 'customers.view',
   'packing-list': 'packing.view',
   'scan-item': 'packing.view',
   storage: 'packing.view',
@@ -92,6 +100,7 @@ const SCREEN_PERMISSIONS: Partial<Record<Screen, PermissionCode>> = {
   settings: 'settings.view',
   agents: 'payments.view',
   reviews: 'dashboard.view',
+  activity: 'reports.view',
 }
 
 const SCREEN_TITLES: Partial<Record<Screen, { title: string; eyebrow: string }>> = {
@@ -100,6 +109,7 @@ const SCREEN_TITLES: Partial<Record<Screen, { title: string; eyebrow: string }>>
   'create-shipment': { title: 'Create Shipment', eyebrow: 'New cargo entry' },
   'shipment-detail': { title: 'Shipment Details', eyebrow: 'Cargo operations' },
   customers: { title: 'Customers', eyebrow: 'Customer directory' },
+  'customer-detail': { title: 'Customer Profile', eyebrow: 'Customer account' },
   'packing-list': { title: 'Packing Lists', eyebrow: 'Dispatch preparation' },
   'scan-item': { title: 'Scan Item', eyebrow: 'QR operations' },
   storage: { title: 'Storage', eyebrow: 'Warehouse inventory' },
@@ -111,6 +121,7 @@ const SCREEN_TITLES: Partial<Record<Screen, { title: string; eyebrow: string }>>
   settings: { title: 'Company Settings', eyebrow: 'Configuration' },
   agents: { title: 'Agents & Approvals', eyebrow: 'n8n connections' },
   reviews: { title: 'Customer Reviews', eyebrow: 'Website feedback' },
+  activity: { title: 'Activity Log', eyebrow: 'Who did what' },
 }
 
 export default function App() {
@@ -121,9 +132,12 @@ export default function App() {
   const [screen, setScreen] = useLocalStorage<Screen>(`${BRAND.storagePrefix}-screen`, 'dashboard')
   const [activeShipmentId, setActiveShipmentId] = useLocalStorage<string | undefined>(`${BRAND.storagePrefix}-ship-id`, undefined)
   const [activeDraftId, setActiveDraftId] = useLocalStorage<string | undefined>(`${BRAND.storagePrefix}-draft-id`, undefined)
+  const [activeCustomerId, setActiveCustomerId] = useLocalStorage<string | undefined>(`${BRAND.storagePrefix}-customer-id`, undefined)
   const [activeItemCode, setActiveItemCode] = useLocalStorage<string | undefined>(`${BRAND.storagePrefix}-item-code`, undefined)
   const [sidebarCollapsed, setSidebarCollapsed] = useLocalStorage<boolean>(`${BRAND.storagePrefix}-sidebar`, false)
   const [docsOpen, setDocsOpen] = useState(false)
+  const [docsEverOpened, setDocsEverOpened] = useState(false)
+  useEffect(() => { if (docsOpen) setDocsEverOpened(true) }, [docsOpen])
   const [mobileNavOpen, setMobileNavOpen] = useState(false)
   const [profileOpen, setProfileOpen] = useState(false)
   const [topbarSearch, setTopbarSearch] = useState('')
@@ -157,6 +171,36 @@ export default function App() {
     }
   }, [isAuthenticated, currentUser?.mustChangePassword, currentUser?.id])
 
+  // Keep data fresh when several staff work at once: reload in the background
+  // when the app comes back to the screen (at most once a minute) and every
+  // five minutes while it is open.
+  useEffect(() => {
+    if (!isAuthenticated || currentUser?.mustChangePassword) return
+    let last = Date.now()
+    let running = false
+    const refresh = async (minAgeMs: number) => {
+      if (running || document.visibilityState !== 'visible' || Date.now() - last < minAgeMs) return
+      running = true
+      try {
+        await useAppStore.getState().loadAll({ silent: true })
+        last = Date.now()
+      } catch (error) {
+        console.error('[App] background refresh failed:', error)
+      } finally {
+        running = false
+      }
+    }
+    const onVisible = () => { void refresh(60_000) }
+    document.addEventListener('visibilitychange', onVisible)
+    window.addEventListener('focus', onVisible)
+    const timer = window.setInterval(() => { void refresh(5 * 60_000) }, 60_000)
+    return () => {
+      document.removeEventListener('visibilitychange', onVisible)
+      window.removeEventListener('focus', onVisible)
+      window.clearInterval(timer)
+    }
+  }, [isAuthenticated, currentUser?.mustChangePassword])
+
   // Reopening the app on Create Shipment from before drafts existed: give the
   // form a draft id so its progress is saved too.
   useEffect(() => {
@@ -180,6 +224,7 @@ export default function App() {
     setMobileNavOpen(false)
     if (s === 'shipment-detail' && id) setActiveShipmentId(id)
     if (s === 'item-detail' && id) setActiveItemCode(id)
+    if (s === 'customer-detail' && id) setActiveCustomerId(id)
     // Resume the given draft, or start a new one.
     if (s === 'create-shipment') setActiveDraftId(id ?? crypto.randomUUID())
   }
@@ -193,6 +238,9 @@ export default function App() {
     return <AppLoading label="Preparing your secure workspace" dark />
   }
 
+  const sharedDocumentToken = new URLSearchParams(window.location.search).get('document')
+  if (sharedDocumentToken) return <><Suspense fallback={<PageLoader />}><SharedDocument token={sharedDocumentToken} /></Suspense><Toaster position="top-right" /></>
+
   const isPublic = screen === 'public-tracking' || new URLSearchParams(window.location.search).has('tracking')
   if (isPublic) return <><Suspense fallback={<PageLoader />}><PublicTracking shipmentId={activeShipmentId} onNavigate={navigate} /></Suspense><Toaster position="top-right" /></>
 
@@ -204,12 +252,12 @@ export default function App() {
     return <AppLoading label="Loading cargo operations" />
   }
 
-  const visibleNav = NAV_ITEMS.filter(item => !item.permission || hasPermission(
+  const visibleNav = NAV_ITEMS.filter(item => (!('managersOnly' in item) || currentUser?.role === 'Admin' || currentUser?.role === 'Manager') && (!item.permission || hasPermission(
     currentUser?.role,
     item.permission,
     currentUser?.permissionsMode,
     currentUser?.permissions,
-  ))
+  )))
   const currentScreenPermission = SCREEN_PERMISSIONS[screen]
   const currentScreenAllowed = !currentScreenPermission || hasPermission(
     currentUser?.role,
@@ -253,7 +301,7 @@ export default function App() {
           {visibleNav.map(item => {
             if (!item.label) return <div key={item.id} className="my-2 mx-2 border-t" style={{ borderColor: 'rgba(255,255,255,0.07)' }} />
             const Icon = item.icon!
-            const isActive = screen === item.screen || (item.id === 'shipments' && ['shipment-detail', 'create-shipment'].includes(screen)) || (item.id === 'scan-item' && screen === 'item-detail')
+            const isActive = screen === item.screen || (item.id === 'shipments' && ['shipment-detail', 'create-shipment'].includes(screen)) || (item.id === 'scan-item' && screen === 'item-detail') || (item.id === 'customers' && screen === 'customer-detail')
             return (
               <button
                 key={item.id}
@@ -338,6 +386,7 @@ export default function App() {
           {screen === 'scan-item' && <ScanItem onNavigate={navigate} />}
           {screen === 'item-detail' && <ItemDetails itemCode={activeItemCode || ''} onNavigate={navigate} />}
           {screen === 'customers' && <Customers onNavigate={navigate} />}
+          {screen === 'customer-detail' && <CustomerProfile customerId={activeCustomerId || ''} onNavigate={navigate} />}
           {screen === 'storage' && <Storage onNavigate={navigate} />}
           {screen === 'payments' && <Payments onNavigate={navigate} />}
           {screen === 'expenses' && <Expenses onNavigate={navigate} />}
@@ -345,12 +394,13 @@ export default function App() {
           {screen === 'agents' && <AgentConnections />}
           {screen === 'staff' && <StaffRoles onNavigate={navigate} />}
           {screen === 'reports' && <FinancialReports />}
-          {screen === 'reviews' && <CustomerReviews />}</>}
+          {screen === 'reviews' && <CustomerReviews />}
+          {screen === 'activity' && <ActivityLog onNavigate={navigate} />}</>}
           </Suspense>
         </main>
       </div>
 
-      <DocumentsDrawer open={docsOpen} onClose={() => setDocsOpen(false)} />
+      {docsEverOpened && <Suspense fallback={null}><DocumentsDrawer open={docsOpen} onClose={() => setDocsOpen(false)} /></Suspense>}
       <MyProfileModal open={profileOpen} onClose={() => setProfileOpen(false)} />
     </div>
   )

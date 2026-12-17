@@ -11,8 +11,8 @@ const actor = async id => sql("select set_config('request.jwt.claim.sub', $1, fa
 
 try {
   await sql(`insert into auth.users(id,email) values($1,'admin@test.test'),($2,'staff@test.test')`, [admin, staff])
-  await sql("update public.staff_profiles set role='Admin',name='Admin User',must_change_password=false where id=$1", [admin])
-  await sql("update public.staff_profiles set name='Staff User',must_change_password=false where id=$1", [staff])
+  await sql("update public.staff_profiles set role='Admin',name='Admin User',must_change_password=false,active=true where id=$1", [admin])
+  await sql("update public.staff_profiles set name='Staff User',must_change_password=false,active=true where id=$1", [staff])
 
   await actor(staff)
   await db.exec('set role authenticated')
