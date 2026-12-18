@@ -128,7 +128,7 @@ export default function CombinedInvoiceModal({ open, onClose, customer, rows, on
                 {currencies.map(option => (
                   <button key={option} type="button" onClick={() => pickCurrency(option)}
                     className={`min-h-10 rounded-lg px-3 text-xs font-semibold ${option === activeCurrency ? 'text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}`}
-                    style={option === activeCurrency ? { backgroundColor: 'var(--kml-navy)' } : undefined}>
+                    style={option === activeCurrency ? { backgroundColor: 'var(--tsc-navy)' } : undefined}>
                     {option} · {formatAmount(openByCurrency[option]!.reduce((sum, row) => sum + row.financial.balance, 0), option)}
                   </button>
                 ))}
@@ -147,7 +147,7 @@ export default function CombinedInvoiceModal({ open, onClose, customer, rows, on
                 <li key={row.shipment.id}>
                   <label className="flex min-h-12 cursor-pointer items-center gap-3 px-3 py-2 text-xs hover:bg-slate-50">
                     <input type="checkbox" checked={!excluded.has(row.shipment.id)} onChange={() => toggle(row.shipment.id)}
-                      className="size-4 shrink-0 accent-[var(--kml-primary)]" aria-label={`Include ${row.shipment.trackingNumber}`} />
+                      className="size-4 shrink-0 accent-[var(--tsc-primary)]" aria-label={`Include ${row.shipment.trackingNumber}`} />
                     <div className="min-w-0 flex-1">
                       <div className="font-mono font-bold text-navy-700">{row.shipment.invoiceNumber || row.shipment.trackingNumber}</div>
                       <div className="truncate text-slate-500">{row.shipment.trackingNumber} · {row.shipment.createdAt.slice(0, 10)} · {row.shipment.description}</div>

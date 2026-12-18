@@ -4,7 +4,7 @@
 -- whole debt. create_combined_invoice() takes a customer's unpaid, posted
 -- invoices in one currency (all of them, or the ones picked), snapshots what
 -- each one still owes, and issues a combined invoice with its own number,
--- e.g. KML-INV-C-20261218-0001 (the invoice prefix from settings + "-C").
+-- e.g. TSC-INV-C-20261218-0001 (the invoice prefix from settings + "-C").
 --
 -- The shipment invoices stay the accounting records: a combined invoice adds
 -- no journal entries and changes no balances. Paying it goes through

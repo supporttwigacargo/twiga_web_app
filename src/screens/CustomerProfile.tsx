@@ -413,7 +413,7 @@ function CustomerProfileContent({ customer, onNavigate }: { customer: Customer; 
             {canSeePayments && (
               <div className="mt-3 flex flex-wrap gap-2">
                 {canRecordPayments && totalOutstanding.length > 0 && <button type="button" onClick={() => setPayOpen(true)} className="inline-flex min-h-10 items-center rounded-lg bg-cargo-500 px-3 text-xs font-semibold text-white hover:opacity-90" data-testid="pay-customer-balance">Pay full balance</button>}
-                {canRecordPayments && summary.unpaidShipmentCount > 0 && <button type="button" onClick={() => setCombineOpen(true)} className="inline-flex min-h-10 items-center rounded-lg px-3 text-xs font-semibold text-white hover:opacity-90" style={{ backgroundColor: 'var(--kml-navy)' }} data-testid="combine-invoices">Combine invoices</button>}
+                {canRecordPayments && summary.unpaidShipmentCount > 0 && <button type="button" onClick={() => setCombineOpen(true)} className="inline-flex min-h-10 items-center rounded-lg px-3 text-xs font-semibold text-white hover:opacity-90" style={{ backgroundColor: 'var(--tsc-navy)' }} data-testid="combine-invoices">Combine invoices</button>}
                 <button type="button" onClick={openStatement} disabled={loadingDoc === 'statement'} className="secondary-button min-h-10 text-xs">{loadingDoc === 'statement' ? 'Preparing…' : 'Statement (PDF)'}</button>
                 {balanceWhatsapp && <a href={balanceWhatsapp} target="_blank" rel="noreferrer" className="inline-flex min-h-10 items-center rounded-lg border border-emerald-200 px-3 text-xs font-semibold text-emerald-700 hover:bg-emerald-50">Send balance on WhatsApp</a>}
               </div>
@@ -549,14 +549,14 @@ function CustomerProfileContent({ customer, onNavigate }: { customer: Customer; 
           <div>
             <div className="flex flex-wrap items-center gap-2 border-b border-slate-100 px-4 py-3">
               <label className="mr-1 inline-flex min-h-10 cursor-pointer items-center gap-2 text-xs font-semibold text-slate-600">
-                <input type="checkbox" checked={allVisibleSelected} onChange={toggleAllVisible} disabled={!visibleDocuments.length} className="size-4 accent-[var(--kml-primary)]" aria-label="Select all shown documents" />
+                <input type="checkbox" checked={allVisibleSelected} onChange={toggleAllVisible} disabled={!visibleDocuments.length} className="size-4 accent-[var(--tsc-primary)]" aria-label="Select all shown documents" />
                 Select all
               </label>
               <div className="flex flex-wrap gap-1">
                 {DOC_FILTERS.filter(filter => filter.kind === 'all' || docCounts[filter.kind]).map(filter => (
                   <button key={filter.kind} type="button" onClick={() => setDocFilter(filter.kind)}
                     className={`min-h-9 rounded-lg px-2.5 text-xs font-semibold ${docFilter === filter.kind ? 'text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}`}
-                    style={docFilter === filter.kind ? { backgroundColor: 'var(--kml-navy)' } : undefined}>
+                    style={docFilter === filter.kind ? { backgroundColor: 'var(--tsc-navy)' } : undefined}>
                     {filter.label} <span className="opacity-70">{docCounts[filter.kind] ?? 0}</span>
                   </button>
                 ))}
@@ -581,7 +581,7 @@ function CustomerProfileContent({ customer, onNavigate }: { customer: Customer; 
               {!visibleDocuments.length && <Empty>No documents yet.</Empty>}
               {visibleDocuments.map(doc => (
                 <li key={doc.key} className={`flex items-center gap-3 px-4 py-3 ${selected.has(doc.key) ? 'bg-navy-50/50' : ''}`}>
-                  <input type="checkbox" checked={selected.has(doc.key)} onChange={() => toggleSelected(doc.key)} className="size-4 shrink-0 accent-[var(--kml-primary)]" aria-label={`Select ${DOC_LABELS[doc.kind]} ${doc.number}`} />
+                  <input type="checkbox" checked={selected.has(doc.key)} onChange={() => toggleSelected(doc.key)} className="size-4 shrink-0 accent-[var(--tsc-primary)]" aria-label={`Select ${DOC_LABELS[doc.kind]} ${doc.number}`} />
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="font-mono text-xs font-semibold text-slate-800">{doc.number}</span>

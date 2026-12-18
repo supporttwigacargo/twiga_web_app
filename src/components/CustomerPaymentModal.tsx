@@ -189,7 +189,7 @@ export default function CustomerPaymentModal({ open, onClose, customer, rows, on
                 {currencies.map(option => (
                   <button key={option} type="button" onClick={() => pickCurrency(option)}
                     className={`min-h-10 rounded-lg px-3 text-xs font-semibold ${option === activeCurrency ? 'text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}`}
-                    style={option === activeCurrency ? { backgroundColor: 'var(--kml-navy)' } : undefined}>
+                    style={option === activeCurrency ? { backgroundColor: 'var(--tsc-navy)' } : undefined}>
                     {option} · {formatAmount(openByCurrency[option]!.reduce((sum, row) => sum + row.financial.balance, 0), option)}
                   </button>
                 ))}

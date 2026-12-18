@@ -25,7 +25,7 @@
   unpaid shipment invoices in one currency (all ticked; untick any to leave
   out), takes an invoice date, optional due date and note, and issues one
   invoice for the whole debt, numbered by the database as
-  `<invoice prefix>-C-YYYYMMDD-0001` (e.g. KML-INV-C-20261218-0001).
+  `<invoice prefix>-C-YYYYMMDD-0001` (e.g. TSC-INV-C-20261218-0001).
 - The PDF lists each shipment and its invoice number with invoiced, paid and
   balance, the total amount due and the payment information. It can be
   viewed, downloaded and sent by WhatsApp or email like any other document.
@@ -48,7 +48,7 @@
   section headings, light-grey table headers with bold TOTAL / BALANCE DUE
   rows, a PAID / PARTIAL / UNPAID stamp, a boxed Payment Information panel
   (only from Company Settings), signature lines and "Company / Page x of y"
-  on every page. KITOMANGA colours and verified settings are kept; no Horse
+  on every page. TWIGA colours and verified settings are kept; no Horse
   Cargo details are copied. The roll (thermal) label is unchanged.
 - The shipment receipt is now titled "Goods Received Note", as it is named
   when shared. Browser checks now also download the packing list PDF.

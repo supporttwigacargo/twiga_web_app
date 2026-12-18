@@ -55,7 +55,7 @@ try {
 
   const key = randomUUID()
   const all = await combine('c-1', 'USD', null, key)
-  assert.match(all.invoice_number, /^KML-INV-C-\d{8}-0001$/)
+  assert.match(all.invoice_number, /^TSC-INV-C-\d{8}-0001$/)
   assert.deepEqual(all.shipment_ids, [a.id, b.id, c.id])
   assert.equal(Number(all.total_due), 560)
   assert.equal(Number(all.total_invoiced), 600)
@@ -77,7 +77,7 @@ try {
   pass("another customer's shipment, another currency or a bad due date is refused")
 
   const picked = await combine('c-1', 'USD', [b.id, c.id])
-  assert.match(picked.invoice_number, /^KML-INV-C-\d{8}-0002$/)
+  assert.match(picked.invoice_number, /^TSC-INV-C-\d{8}-0002$/)
   assert.equal(Number(picked.total_due), 500)
   assert.equal(await status(all.id), 'REPLACED')
   pass('picked invoices can be merged; the older combined invoice covering them is marked replaced')
@@ -86,7 +86,7 @@ try {
   assert.deepEqual(part.allocations.map(row => [row.shipmentId, Number(row.amount)]), [[b.id, 200], [c.id, 50]])
   assert.equal(part.combinedInvoiceNumber, picked.invoice_number)
   assert.equal(await paid(a.id), 40)
-  assert.ok(part.allocations.every(row => /^KML-RCP-\d{8}-\d{4}$/.test(row.payment.receipt_number)))
+  assert.ok(part.allocations.every(row => /^TSC-RCP-\d{8}-\d{4}$/.test(row.payment.receipt_number)))
   assert.ok(part.allocations.every(row => row.payment.note.includes(picked.invoice_number)))
   pass('paying a combined invoice pays only its shipments, oldest first, one receipt each')
 

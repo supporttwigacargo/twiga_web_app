@@ -49,7 +49,7 @@ try {
   const backdated = await create({ shipmentDate: past })
   assert.equal(backdated.created_at, past)
   assert.equal(backdated.updated_at, today)
-  assert.match(backdated.tracking_number, new RegExp(`^KML-SHP-${today.replaceAll('-', '')}-\\d{4}$`))
+  assert.match(backdated.tracking_number, new RegExp(`^TSC-SHP-${today.replaceAll('-', '')}-\\d{4}$`))
   assert.match(backdated.status_history[0].note, new RegExp(`dated ${past}, entered on ${today}`))
   assert.ok(backdated.invoice_finalized_at)
   pass('a shipment can be entered with an earlier date; numbers are still allocated today')

@@ -61,7 +61,7 @@ try {
   assert.equal(await paid(c.id), 0)
   const receipts = partial.allocations.map(row => row.payment.receipt_number)
   assert.equal(new Set(receipts).size, 2)
-  assert.ok(receipts.every(number => /^KML-RCP-\d{8}-\d{4}$/.test(number)))
+  assert.ok(receipts.every(number => /^TSC-RCP-\d{8}-\d{4}$/.test(number)))
   pass('a part payment fills the oldest invoices first, with one numbered receipt per invoice')
 
   const key = randomUUID()

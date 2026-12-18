@@ -119,7 +119,7 @@ interface BulkMessageInput {
   timeZone?: string
 }
 
-/** One line per document: "Ankara (Invoice) KML-INV-…: https://…". */
+/** One line per document: "Ankara (Invoice) TSC-INV-…: https://…". */
 export function bulkLinksBlock(items: BulkShareItem[], language: 'sw' | 'en'): string {
   const labels = language === 'sw' ? SWAHILI_LABELS : SHARE_DOCUMENT_LABELS
   return items.map((item, index) => `${index + 1}. ${labels[item.type]} ${item.number}:\n${item.link}`).join('\n')
