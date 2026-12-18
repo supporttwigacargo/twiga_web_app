@@ -1,13 +1,22 @@
 import { BRAND, DEFAULT_DOCUMENT_PREFIXES } from '../config/brand.ts'
 
 export type ShipmentStatus =
+  | 'CREATED'
   | 'RECEIVED'
+  | 'PROCESSING'
+  | 'READY_FOR_PACKING'
   | 'PACKED'
   | 'DISPATCHED'
   | 'ON_TRANSIT'
   | 'IN_CUSTOMS'
+  | 'CUSTOMS_CLEARED'
   | 'ARRIVED'
+  | 'READY_FOR_DELIVERY'
+  | 'OUT_FOR_DELIVERY'
   | 'DELIVERED'
+
+/** Timeline entries that are not a status change (hold flag, cancel/void). */
+export type StatusEventType = 'STATUS' | 'HOLD_APPLIED' | 'HOLD_RELEASED' | 'CANCELLED' | 'RESTORED'
 
 export type PaymentStatus = 'Unpaid' | 'Partially Paid' | 'Paid'
 export type Currency = 'TZS' | 'USD' | 'AED'
@@ -67,8 +76,19 @@ export interface Customer {
   updatedAt: string
 }
 
+/** Proof of payment attached to a payment (file in the private payment-receipts bucket). */
+export interface PaymentReceiptFile {
+  storagePath: string
+  fileName: string
+  mimeType: string
+  sizeBytes: number
+  uploadedByName: string
+  uploadedAt: string
+}
+
 export interface PaymentRecord {
   id: string
+  receipt?: PaymentReceiptFile
   receiptNumber: string
   /** Null once the shipment it was recorded against has been deleted via
    *  "Delete Shipment & Keep Financial Record" — the payment itself is
@@ -106,6 +126,97 @@ export interface CreatePaymentInput {
   idempotencyKey: string
 }
 
+/** One amount from a customer, spread over their unpaid invoices oldest first. */
+export interface CreateCustomerPaymentInput {
+  customerId: string
+  amount: number
+  currency: Currency
+  method: string
+  date: string
+  note?: string
+  idempotencyKey: string
+}
+
+export interface CustomerPaymentAllocation {
+  shipmentId: string
+  trackingNumber: string
+  invoiceNumber?: string
+  balanceBefore: number
+  amount: number
+  payment: PaymentRecord
+}
+
+export interface CustomerPaymentResult {
+  currency: Currency
+  amount: number
+  outstandingBefore: number
+  outstandingAfter: number
+  allocations: CustomerPaymentAllocation[]
+}
+
+/** One shipment invoice on a combined invoice, as it stood when the combined invoice was issued. */
+export interface CombinedInvoiceLine {
+  shipmentId: string
+  trackingNumber: string
+  invoiceNumber?: string
+  date: string
+  description: string
+  route: string
+  shipmentType: string
+  weightKg: number
+  volumeCbm: number
+  pieces: number
+  invoiced: number
+  paid: number
+  balance: number
+}
+
+export type CombinedInvoiceStatus = 'ACTIVE' | 'REPLACED' | 'CANCELLED'
+
+/** One invoice for several of a customer's unpaid shipment invoices (number allocated by the database). */
+export interface CombinedInvoice {
+  id: string
+  invoiceNumber: string
+  customerId: string
+  currency: Currency
+  issueDate: string
+  dueDate?: string
+  note?: string
+  shipmentIds: string[]
+  lines: CombinedInvoiceLine[]
+  totalInvoiced: number
+  totalPaid: number
+  totalDue: number
+  status: CombinedInvoiceStatus
+  replacedBy?: string
+  cancelledAt?: string
+  cancelledBy?: string
+  cancelReason?: string
+  createdBy: string
+  createdAt: string
+}
+
+export interface CreateCombinedInvoiceInput {
+  customerId: string
+  currency: Currency
+  /** The shipment invoices to merge; every unpaid one in that currency when empty. */
+  shipmentIds: string[]
+  issueDate: string
+  dueDate?: string
+  note?: string
+  idempotencyKey: string
+}
+
+/** One amount paid against a combined invoice, spread over its shipments oldest first. */
+export interface CreateCombinedInvoicePaymentInput {
+  combinedInvoiceId: string
+  amount: number
+  method: string
+  date: string
+  note?: string
+  idempotencyKey: string
+}
+
 export interface PaymentRefund {
   id: string
   paymentId: string
@@ -121,6 +232,8 @@ export interface PaymentRefund {
 }
 
 export interface StatusEvent {
+  id?: string
+  eventType?: StatusEventType
   status: ShipmentStatus
   previousStatus?: ShipmentStatus
   location?: string
@@ -514,6 +627,8 @@ export interface CompanySettings {
   customerPrefix: string
   /** IANA zone used for the YYYYMMDD part of document numbers. */
   documentNumberTimezone: string
+  /** How long a shared document link works (hours, 1–720). */
+  documentShareExpiryHours: number
   paymentMethods: string[]
   branches: CompanyBranch[]
   notifyCustomerOnStatusChange: boolean
@@ -582,6 +697,7 @@ export const DEFAULT_SETTINGS: CompanySettings = {
   grnPrefix: DEFAULT_DOCUMENT_PREFIXES.grn,
   customerPrefix: DEFAULT_DOCUMENT_PREFIXES.customer,
   documentNumberTimezone: 'Asia/Dubai',
+  documentShareExpiryHours: 72,
   primaryColor: BRAND.colors.primary,
   secondaryColor: BRAND.colors.secondary,
   accentColor: BRAND.colors.navy,
@@ -614,23 +730,45 @@ export function getPaymentStatus(amountPaid: number, totalAmount: number): Payme
   return 'Partially Paid'
 }
 
+/** Every status, in lifecycle order (same order as shipment_status_rank() in the database). */
 export const STATUS_ORDER: ShipmentStatus[] = [
+  'CREATED','RECEIVED','PROCESSING','READY_FOR_PACKING','PACKED',
+  'DISPATCHED','ON_TRANSIT','IN_CUSTOMS','CUSTOMS_CLEARED','ARRIVED',
+  'READY_FOR_DELIVERY','OUT_FOR_DELIVERY','DELIVERED',
+]
+
+/**
+ * The seven main milestones. The other statuses are optional steps between
+ * them: staff may use or skip them, but skipping a milestone (or going back)
+ * is a correction for an Admin or Manager.
+ */
+export const STATUS_MILESTONES: ShipmentStatus[] = [
   'RECEIVED','PACKED','DISPATCHED','ON_TRANSIT',
   'IN_CUSTOMS','ARRIVED','DELIVERED',
 ]
 
 export const STATUS_LABELS: Record<ShipmentStatus, string> = {
+  CREATED: 'Shipment Created',
   RECEIVED: 'Received at Dubai Office',
+  PROCESSING: 'Processing',
+  READY_FOR_PACKING: 'Ready for Packing',
   PACKED: 'Packed for Dispatch',
   DISPATCHED: 'Dispatched from Dubai',
   ON_TRANSIT: 'On Transit to Tanzania',
   IN_CUSTOMS: 'In Customs',
+  CUSTOMS_CLEARED: 'Customs Cleared',
   ARRIVED: 'Arrived at Tanzania Office',
+  READY_FOR_DELIVERY: 'Ready for Delivery',
+  OUT_FOR_DELIVERY: 'Out for Delivery',
   DELIVERED: 'Delivered',
 }
 
+export function statusRank(status: ShipmentStatus): number {
+  return STATUS_ORDER.indexOf(status)
+}
+
 export function shipmentStatusLabel(status: ShipmentStatus): string {
-  return STATUS_LABELS[status]
+  return STATUS_LABELS[status] ?? status
 }
 
 // ---------------------------------------------------------------------------

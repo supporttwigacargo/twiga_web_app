@@ -2,17 +2,22 @@ import { create } from 'zustand'
 import toast from 'react-hot-toast'
 import type {
   Customer, Shipment, PackingList, PaymentRecord, PaymentRefund,
-  Expense, CompanySettings, ShipmentStatus, StatusEvent,
+  Expense, CompanySettings, StatusEvent,
   PackingBox, PackingAllocation, StatusTransitionInput,
   InventoryFilters, InventoryRow, InventoryItemDetail, InventoryLocationSummary,
-  CargoExtraCharge, CargoExtraChargeInput, CreatePaymentInput,
+  CargoExtraCharge, CargoExtraChargeInput, CreatePaymentInput, PaymentReceiptFile,
+  CreateCustomerPaymentInput, CustomerPaymentAllocation, CustomerPaymentResult,
+  CombinedInvoice, CreateCombinedInvoiceInput, CreateCombinedInvoicePaymentInput,
 } from '../types'
 import { DEFAULT_SETTINGS } from '../types'
-import { paymentErrorMessage, statusErrorMessage, extraChargeErrorMessage, shipmentCreateErrorMessage } from '../lib/domainErrors'
+import { combinedInvoiceErrorMessage, customerPaymentErrorMessage, paymentErrorMessage, statusErrorMessage, extraChargeErrorMessage, shipmentCreateErrorMessage } from '../lib/domainErrors'
 import {
   generateId, todayDate,
 } from '../lib/autoNumber'
 import { supabase } from '../lib/supabase'
+import { fetchAllRows } from '../lib/fetchAll'
+import { setBusinessTimeZone } from '../lib/businessDate'
+import { PAYMENT_RECEIPT_BUCKET, receiptFileError, receiptMimeType, receiptStoragePath } from '../lib/paymentReceipt'
 
 // ---------------------------------------------------------------------------
 // Row <-> app-model mapping. Supabase/Postgres columns are snake_case; the
@@ -30,7 +35,16 @@ function mapCustomer(r: any): Customer {
 }
 
 function mapShipment(r: any): Shipment {
-  const normalizedHistory: StatusEvent[] = (r.shipment_status_history ?? []).map((event: any) => ({
+  const normalizedHistory: StatusEvent[] = [...(r.shipment_status_history ?? [])]
+    .sort((a: any, b: any) => String(a.changed_at).localeCompare(String(b.changed_at)) || String(a.id).localeCompare(String(b.id)))
+    .map((event: any) => mapStatusEvent(event))
+  return mapShipmentRow(r, normalizedHistory)
+}
+
+export function mapStatusEvent(event: any): StatusEvent {
+  return {
+    id: event.id ?? undefined,
+    eventType: event.event_type ?? 'STATUS',
     status: event.new_status,
     previousStatus: event.previous_status ?? undefined,
     location: event.location ?? undefined,
@@ -44,7 +58,10 @@ function mapShipment(r: any): Shipment {
     dispatchReference: event.dispatch_reference ?? undefined,
     isCorrection: Boolean(event.is_correction),
     correctionReason: event.correction_reason ?? undefined,
-  }))
+  }
+}
+
+function mapShipmentRow(r: any, normalizedHistory: StatusEvent[]): Shipment {
   return {
     id: r.id, trackingNumber: r.tracking_number, status: r.status,
     shipmentType: r.shipment_type, cargoCategory: r.cargo_category, serviceType: r.service_type,
@@ -142,8 +159,18 @@ function mapPackingAllocation(r: any): PackingAllocation {
   }
 }
 
+function mapPaymentReceipt(value: any): PaymentReceiptFile | undefined {
+  const row = Array.isArray(value) ? value[0] : value
+  if (!row?.storage_path) return undefined
+  return {
+    storagePath: row.storage_path, fileName: row.file_name, mimeType: row.mime_type,
+    sizeBytes: Number(row.size_bytes), uploadedByName: row.uploaded_by_name, uploadedAt: row.uploaded_at,
+  }
+}
+
 function mapPayment(r: any): PaymentRecord {
   return {
+    receipt: mapPaymentReceipt(r.payment_attachments),
     id: r.id, receiptNumber: r.receipt_number, shipmentId: r.shipment_id ?? undefined,
     shipmentIdSnapshot: r.shipment_id_snapshot ?? undefined,
     shipmentTrackingSnapshot: r.shipment_tracking_snapshot ?? undefined,
@@ -240,6 +267,7 @@ function mapSettings(r: any): CompanySettings {
     grnPrefix: r.grn_prefix || DEFAULT_SETTINGS.grnPrefix,
     customerPrefix: r.customer_prefix || DEFAULT_SETTINGS.customerPrefix,
     documentNumberTimezone: r.document_number_timezone || DEFAULT_SETTINGS.documentNumberTimezone,
+    documentShareExpiryHours: Number(r.document_share_expiry_hours ?? DEFAULT_SETTINGS.documentShareExpiryHours),
     paymentMethods: Array.isArray(r.payment_methods) ? r.payment_methods : DEFAULT_SETTINGS.paymentMethods,
     branches: Array.isArray(r.branches) ? r.branches : [],
     notifyCustomerOnStatusChange: r.notify_customer_on_status_change ?? false,
@@ -276,6 +304,47 @@ const EXPENSE_ACCOUNT_CODES: Record<string, string> = {
   'Other': '5200',
 }
 
+function mapCombinedInvoice(r: any): CombinedInvoice {
+  const lines: any[] = Array.isArray(r.lines) ? r.lines : []
+  return {
+    id: r.id, invoiceNumber: r.invoice_number, customerId: r.customer_id, currency: r.currency,
+    issueDate: String(r.issue_date).slice(0, 10), dueDate: r.due_date ? String(r.due_date).slice(0, 10) : undefined,
+    note: r.note ?? undefined, shipmentIds: r.shipment_ids ?? [],
+    lines: lines.map(line => ({
+      shipmentId: line.shipmentId, trackingNumber: line.trackingNumber, invoiceNumber: line.invoiceNumber ?? undefined,
+      date: String(line.date ?? ''), description: line.description ?? '', route: line.route ?? '', shipmentType: line.shipmentType ?? '',
+      weightKg: Number(line.weightKg ?? 0), volumeCbm: Number(line.volumeCbm ?? 0), pieces: Number(line.pieces ?? 0),
+      invoiced: Number(line.invoiced ?? 0), paid: Number(line.paid ?? 0), balance: Number(line.balance ?? 0),
+    })),
+    totalInvoiced: Number(r.total_invoiced), totalPaid: Number(r.total_paid), totalDue: Number(r.total_due),
+    status: r.status, replacedBy: r.replaced_by ?? undefined,
+    cancelledAt: r.cancelled_at ?? undefined, cancelledBy: r.cancelled_by ?? undefined, cancelReason: r.cancel_reason ?? undefined,
+    createdBy: r.created_by, createdAt: String(r.created_at),
+  }
+}
+
+/** Maps a record_customer_payment / record_combined_invoice_payment result. */
+function mapCustomerPaymentResult(result: any): CustomerPaymentResult {
+  if (!Array.isArray(result?.allocations) || !result.allocations.length) {
+    throw new Error('Payment confirmation failed because the saved rows were not returned.')
+  }
+  const allocations: CustomerPaymentAllocation[] = result.allocations.map((row: any) => ({
+    shipmentId: row.shipmentId,
+    trackingNumber: row.trackingNumber,
+    invoiceNumber: row.invoiceNumber ?? undefined,
+    balanceBefore: Number(row.balanceBefore),
+    amount: Number(row.amount),
+    payment: mapPayment(row.payment),
+  }))
+  return {
+    currency: result.currency,
+    amount: Number(result.amount),
+    outstandingBefore: Number(result.outstandingBefore),
+    outstandingAfter: Number(result.outstandingAfter),
+    allocations,
+  }
+}
+
 // --- store interface -------------------------------------------------------
 interface AppState {
   dataLoaded: boolean
@@ -292,7 +361,8 @@ interface AppState {
   // Load everything from Supabase. Called once after login (see App.tsx) —
   // RLS means anonymous reads return nothing anyway, so there's no point
   // loading before authentication.
-  loadAll: () => Promise<void>
+  /** Reloads everything. `silent` skips the error toast (used by background refreshes). */
+  loadAll: (options?: { silent?: boolean }) => Promise<void>
 
   // Customer CRUD
   addCustomer: (data: Omit<Customer, 'id' | 'createdAt' | 'updatedAt'>) => Promise<Customer>
@@ -303,19 +373,40 @@ interface AppState {
   getCustomer: (id: string) => Customer | undefined
 
   // Shipment CRUD
-  addShipment: (data: Omit<Shipment, 'id' | 'trackingNumber' | 'invoiceNumber' | 'statusHistory' | 'createdAt' | 'updatedAt'>, requestId: string) => Promise<Shipment>
+  /** shipmentDate (YYYY-MM-DD, not in the future) dates cargo received earlier; empty means today. */
+  addShipment: (data: Omit<Shipment, 'id' | 'trackingNumber' | 'invoiceNumber' | 'statusHistory' | 'createdAt' | 'updatedAt'> & { shipmentDate?: string }, requestId: string) => Promise<Shipment>
   updateShipment: (id: string, data: Partial<Shipment>) => Promise<void>
   correctShipmentInvoice: (id: string, changes: import('../lib/shipmentCorrection').ShipmentCorrection, reason: string, expectedRevision: number, requestId: string) => Promise<Shipment>
+  /** Changes a saved shipment's date (reason recorded in Change History). */
+  changeShipmentDate: (id: string, shipmentDate: string, reason: string, requestId: string) => Promise<Shipment>
   deleteShipment: (id: string, reason: string) => Promise<void>
   getShipment: (id: string) => Shipment | undefined
   updateShipmentStatus: (id: string, input: StatusTransitionInput) => Promise<void>
   setShipmentHold: (id: string, onHold: boolean, reason: string) => Promise<void>
+  /** Re-reads a shipment's Status & Audit Timeline (after hold / cancel / restore). */
+  refreshStatusHistory: (id: string) => Promise<void>
   voidShipment: (id: string, reason: string) => Promise<void>
   unvoidShipment: (id: string) => Promise<void>
 
   // Payment CRUD
   addPayment: (data: CreatePaymentInput) => Promise<PaymentRecord>
+  /** Pays a customer's balance in one currency across several invoices (oldest first), all or nothing. */
+  addCustomerPayment: (data: CreateCustomerPaymentInput) => Promise<CustomerPaymentResult>
   deletePayment: (id: string) => Promise<void>
+  /** Combined invoices of one customer, newest first (read when their profile opens). */
+  combinedInvoices: CombinedInvoice[]
+  loadCombinedInvoices: (customerId: string) => Promise<void>
+  /** Merges a customer's unpaid shipment invoices in one currency into one invoice. */
+  createCombinedInvoice: (data: CreateCombinedInvoiceInput) => Promise<CombinedInvoice>
+  cancelCombinedInvoice: (id: string, reason: string) => Promise<CombinedInvoice>
+  /** Pays a combined invoice: the amount is spread over its shipments, oldest first. */
+  payCombinedInvoice: (data: CreateCombinedInvoicePaymentInput) => Promise<CustomerPaymentResult>
+  /** Puts the payments and new shipment balances from a multi-invoice payment into the store. */
+  applyCustomerPaymentResult: (raw: any) => void
+  /** Uploads a JPG/PNG/PDF proof of payment and links it to the payment. */
+  attachPaymentReceipt: (paymentId: string, file: File) => Promise<PaymentReceiptFile>
+  /** Admin only: unlinks a payment's receipt. */
+  removePaymentReceipt: (paymentId: string) => Promise<void>
   refundPayment: (id: string, reason: string, refundMethod?: string) => Promise<PaymentRefund>
   getPaymentsForShipment: (shipmentId: string) => PaymentRecord[]
 
@@ -367,20 +458,23 @@ export const useAppStore = create<AppState>()((set, get) => ({
   packingBoxes: [],
   packingAllocations: [],
   payments: [],
+  combinedInvoices: [],
   extraCharges: [],
   expenses: [],
   settings: DEFAULT_SETTINGS,
 
-  loadAll: async () => {
+  loadAll: async (options) => {
+    // Every list is read page by page: Supabase returns at most 1,000 rows per
+    // request, so a single select would silently drop older records.
     const [customers, shipments, packingLists, packingBoxes, packingAllocations, payments, extraCharges, expenses, settingsRes] = await Promise.all([
-      supabase.from('customers').select('*').order('created_at', { ascending: false }),
-      supabase.from('shipments').select('*, shipment_items(*), shipment_status_history(*)').order('created_at', { ascending: false }),
-      supabase.from('packing_lists').select('*').order('created_at', { ascending: false }),
-      supabase.from('packing_boxes').select('*').order('box_number'),
-      supabase.from('packing_list_items').select('*').order('created_at'),
-      supabase.from('payment_records').select('*').order('created_at', { ascending: false }),
-      supabase.from('cargo_extra_charges').select('*').eq('status', 'ACTIVE').order('created_at', { ascending: false }),
-      supabase.from('expenses').select('*').order('created_at', { ascending: false }),
+      fetchAllRows<any>(() => supabase.from('customers').select('*').order('created_at', { ascending: false }).order('id')),
+      fetchAllRows<any>(() => supabase.from('shipments').select('*, shipment_items(*), shipment_status_history(*)').order('created_at', { ascending: false }).order('id')),
+      fetchAllRows<any>(() => supabase.from('packing_lists').select('*').order('created_at', { ascending: false }).order('id')),
+      fetchAllRows<any>(() => supabase.from('packing_boxes').select('*').order('box_number').order('id')),
+      fetchAllRows<any>(() => supabase.from('packing_list_items').select('*').order('created_at').order('id')),
+      fetchAllRows<any>(() => supabase.from('payment_records').select('*, payment_attachments(*)').order('created_at', { ascending: false }).order('id')),
+      fetchAllRows<any>(() => supabase.from('cargo_extra_charges').select('*').eq('status', 'ACTIVE').order('created_at', { ascending: false }).order('id')),
+      fetchAllRows<any>(() => supabase.from('expenses').select('*').order('created_at', { ascending: false }).order('id')),
       supabase.from('company_settings').select('*').eq('id', 'default').maybeSingle(),
     ])
     // expenses may legitimately come back empty for a role RLS excludes
@@ -395,7 +489,7 @@ export const useAppStore = create<AppState>()((set, get) => ({
     if (payments.error) { console.error('[useAppStore] load payments failed:', payments.error.message); failedLoads.push('payments') }
     if (extraCharges.error) { console.error('[useAppStore] load cargo extra charges failed:', extraCharges.error.message); failedLoads.push('cargo charges') }
     if (expenses.error) { console.error('[useAppStore] load expenses failed:', expenses.error.message); failedLoads.push('expenses') }
-    if (failedLoads.length > 0) {
+    if (failedLoads.length > 0 && !options?.silent) {
       toast.error(
         `Some data couldn't be loaded (${failedLoads.join(', ')}). Check your connection and try refreshing — contact an admin if this continues.`,
         { duration: 6000 }
@@ -408,6 +502,7 @@ export const useAppStore = create<AppState>()((set, get) => ({
     if (settingsRes.data) {
       settings = mapSettings(settingsRes.data)
     }
+    setBusinessTimeZone(settings.documentNumberTimezone)
 
     set({
       dataLoaded: true,
@@ -508,6 +603,7 @@ export const useAppStore = create<AppState>()((set, get) => ({
           isOnHold: data.isOnHold ?? false,
           notes: data.notes ?? null,
           createdBy: data.createdBy,
+          shipmentDate: data.shipmentDate || null,
         },
         p_items: data.items.map(item => ({
           itemNumber: item.itemNumber,
@@ -546,6 +642,19 @@ export const useAppStore = create<AppState>()((set, get) => ({
     const corrected = mapShipment(result.shipment)
     set(state => ({ shipments: state.shipments.map(shipment => shipment.id === id && (shipment.invoiceRevision ?? 1) <= (corrected.invoiceRevision ?? 1) ? corrected : shipment) }))
     return corrected
+  },
+  changeShipmentDate: async (id, shipmentDate, reason, requestId) => {
+    const response = await supabase.rpc('change_shipment_date', {
+      p_shipment_id: id, p_shipment_date: shipmentDate, p_reason: reason.trim(), p_request_id: requestId,
+    })
+    if (response.error) throw new Error(response.error.message)
+    const result: any = unwrapRpcRow(response.data)
+    if (result?.shipment?.id !== id || result?.requestId !== requestId || !Array.isArray(result.shipment.shipment_items)) {
+      throw new Error('The date change could not be confirmed. Refresh before retrying.')
+    }
+    const changed = mapShipment(result.shipment)
+    set(state => ({ shipments: state.shipments.map(shipment => shipment.id === id ? { ...shipment, createdAt: changed.createdAt, updatedAt: changed.updatedAt } : shipment) }))
+    return changed
   },
   updateShipment: async (id, data) => {
     const patch: Record<string, unknown> = { updated_at: todayDate() }
@@ -616,21 +725,7 @@ export const useAppStore = create<AppState>()((set, get) => ({
       if (!shipmentRow || shipmentRow.id !== id || shipmentRow.status !== input.status || !historyRow) {
         throw new Error('Shipment status confirmation failed because the stored status did not match.')
       }
-      const newEvent: StatusEvent = {
-        status: historyRow.new_status,
-        previousStatus: historyRow.previous_status ?? undefined,
-        location: historyRow.location ?? undefined,
-        timestamp: historyRow.changed_at,
-        staff: historyRow.changed_by_name,
-        note: historyRow.public_note ?? undefined,
-        internalNote: historyRow.internal_note ?? undefined,
-        isPublic: Boolean(historyRow.public_note),
-        customsType: historyRow.customs_type ?? undefined,
-        customsLocation: historyRow.customs_location ?? undefined,
-        dispatchReference: historyRow.dispatch_reference ?? undefined,
-        isCorrection: Boolean(historyRow.is_correction),
-        correctionReason: historyRow.correction_reason ?? undefined,
-      }
+      const newEvent: StatusEvent = mapStatusEvent(historyRow)
       set(s => ({
         shipments: s.shipments.map(sh => sh.id === id ? {
           ...sh,
@@ -650,6 +745,13 @@ export const useAppStore = create<AppState>()((set, get) => ({
       throw new Error(statusErrorMessage(error))
     }
   },
+  refreshStatusHistory: async (id) => {
+    const { data, error } = await supabase.from('shipment_status_history').select('*').eq('shipment_id', id)
+      .order('changed_at', { ascending: true }).order('id', { ascending: true })
+    if (error) { console.error('[useAppStore] timeline refresh failed:', error.message); return }
+    const history = (data ?? []).map(mapStatusEvent)
+    set(s => ({ shipments: s.shipments.map(sh => sh.id === id ? { ...sh, statusHistory: history } : sh) }))
+  },
   setShipmentHold: async (id, onHold, reason) => {
     const row = throwIfError(await supabase.rpc('set_shipment_hold', {
       p_shipment_id: id,
@@ -666,6 +768,7 @@ export const useAppStore = create<AppState>()((set, get) => ({
         updatedAt: updated.updated_at,
       } : sh),
     }))
+    await get().refreshStatusHistory(id)
   },
 
   voidShipment: async (id, reason) => {
@@ -683,6 +786,7 @@ export const useAppStore = create<AppState>()((set, get) => ({
         voidedReason: updated.voided_reason ?? undefined,
       } : sh),
     }))
+    await get().refreshStatusHistory(id)
   },
 
   unvoidShipment: async (id) => {
@@ -696,6 +800,7 @@ export const useAppStore = create<AppState>()((set, get) => ({
         voidedReason: updated.voided_reason ?? undefined,
       } : sh),
     }))
+    await get().refreshStatusHistory(id)
   },
 
   // --- Payments ---
@@ -735,6 +840,128 @@ export const useAppStore = create<AppState>()((set, get) => ({
       console.error('[useAppStore] record payment failed:', error)
       throw new Error(paymentErrorMessage(error))
     }
+  },
+  addCustomerPayment: async (data) => {
+    try {
+      const response = await supabase.rpc('record_customer_payment', {
+        p_customer_id: data.customerId,
+        p_amount: data.amount,
+        p_currency: data.currency,
+        p_method: data.method,
+        p_payment_date: data.date,
+        p_note: data.note ?? null,
+        p_idempotency_key: data.idempotencyKey,
+        p_receiving_account_code: data.method === 'Cash' ? '1000' : '1010',
+      })
+      if (response.error) throw response.error
+      const raw: any = unwrapRpcRow(response.data)
+      const result = mapCustomerPaymentResult(raw)
+      get().applyCustomerPaymentResult(raw)
+      return result
+    } catch (error) {
+      console.error('[useAppStore] record customer payment failed:', error)
+      throw new Error(customerPaymentErrorMessage(error))
+    }
+  },
+  applyCustomerPaymentResult: (raw: any) => {
+    const rows: any[] = raw.allocations
+    const confirmed = new Map(rows.map(row => [row.shipmentId as string, row]))
+    const saved = rows.map(row => mapPayment(row.payment))
+    const newIds = new Set(saved.map(payment => payment.id))
+    set(s => ({
+      payments: [...saved, ...s.payments.filter(existing => !newIds.has(existing.id))],
+      shipments: s.shipments.map(sh => {
+        const row = confirmed.get(sh.id)
+        return row ? { ...sh, amountPaid: Number(row.shipmentAmountPaid), updatedAt: row.shipmentUpdatedAt ?? sh.updatedAt } : sh
+      }),
+    }))
+  },
+  loadCombinedInvoices: async (customerId) => {
+    const rows = throwIfError(await supabase.from('combined_invoices').select('*').eq('customer_id', customerId).order('created_at', { ascending: false }))
+    const loaded = (rows ?? []).map(mapCombinedInvoice)
+    set(s => ({ combinedInvoices: [...loaded, ...s.combinedInvoices.filter(invoice => invoice.customerId !== customerId)] }))
+  },
+  createCombinedInvoice: async (data) => {
+    try {
+      const response = await supabase.rpc('create_combined_invoice', {
+        p_customer_id: data.customerId,
+        p_currency: data.currency,
+        p_shipment_ids: data.shipmentIds.length ? data.shipmentIds : null,
+        p_issue_date: data.issueDate,
+        p_due_date: data.dueDate || null,
+        p_note: data.note ?? null,
+        p_idempotency_key: data.idempotencyKey,
+      })
+      if (response.error) throw response.error
+      const invoice = mapCombinedInvoice(unwrapRpcRow(response.data))
+      // Older combined invoices covering the same shipments are now REPLACED on the server.
+      await get().loadCombinedInvoices(data.customerId).catch(() => {
+        set(s => ({ combinedInvoices: [invoice, ...s.combinedInvoices.filter(existing => existing.id !== invoice.id)] }))
+      })
+      return invoice
+    } catch (error) {
+      console.error('[useAppStore] create combined invoice failed:', error)
+      throw new Error(combinedInvoiceErrorMessage(error))
+    }
+  },
+  cancelCombinedInvoice: async (id, reason) => {
+    try {
+      const response = await supabase.rpc('cancel_combined_invoice', { p_combined_invoice_id: id, p_reason: reason })
+      if (response.error) throw response.error
+      const invoice = mapCombinedInvoice(unwrapRpcRow(response.data))
+      set(s => ({ combinedInvoices: s.combinedInvoices.map(existing => existing.id === id ? invoice : existing) }))
+      return invoice
+    } catch (error) {
+      console.error('[useAppStore] cancel combined invoice failed:', error)
+      throw new Error(combinedInvoiceErrorMessage(error))
+    }
+  },
+  payCombinedInvoice: async (data) => {
+    try {
+      const response = await supabase.rpc('record_combined_invoice_payment', {
+        p_combined_invoice_id: data.combinedInvoiceId,
+        p_amount: data.amount,
+        p_method: data.method,
+        p_payment_date: data.date,
+        p_note: data.note ?? null,
+        p_idempotency_key: data.idempotencyKey,
+        p_receiving_account_code: data.method === 'Cash' ? '1000' : '1010',
+      })
+      if (response.error) throw response.error
+      const raw: any = unwrapRpcRow(response.data)
+      const result = mapCustomerPaymentResult(raw)
+      get().applyCustomerPaymentResult(raw)
+      return result
+    } catch (error) {
+      console.error('[useAppStore] pay combined invoice failed:', error)
+      throw new Error(combinedInvoiceErrorMessage(error))
+    }
+  },
+  attachPaymentReceipt: async (paymentId, file) => {
+    const problem = receiptFileError(file)
+    if (problem) throw new Error(problem)
+    const mimeType = receiptMimeType(file)!
+    const path = receiptStoragePath(paymentId, mimeType)
+    const { error: uploadError } = await supabase.storage.from(PAYMENT_RECEIPT_BUCKET)
+      .upload(path, file, { contentType: mimeType, upsert: false })
+    if (uploadError) throw new Error(`The receipt could not be uploaded: ${uploadError.message}`)
+    const { data, error } = await supabase.rpc('attach_payment_receipt', {
+      p_payment_id: paymentId, p_path: path, p_file_name: file.name, p_mime_type: mimeType, p_size_bytes: file.size,
+    })
+    if (error) {
+      // Best effort: the file is not linked to anything, so do not leave it behind.
+      void supabase.storage.from(PAYMENT_RECEIPT_BUCKET).remove([path])
+      throw new Error(error.message)
+    }
+    const receipt = mapPaymentReceipt(unwrapRpcRow(data))
+    if (!receipt) throw new Error('The receipt was uploaded but could not be confirmed. Refresh the page.')
+    set(s => ({ payments: s.payments.map(p => p.id === paymentId ? { ...p, receipt } : p) }))
+    return receipt
+  },
+  removePaymentReceipt: async (paymentId) => {
+    const { error } = await supabase.rpc('remove_payment_receipt', { p_payment_id: paymentId })
+    if (error) throw new Error(error.message)
+    set(s => ({ payments: s.payments.map(p => p.id === paymentId ? { ...p, receipt: undefined } : p) }))
   },
   deletePayment: async (id) => {
     const payment = get().payments.find(p => p.id === id)
@@ -913,7 +1140,7 @@ export const useAppStore = create<AppState>()((set, get) => ({
       ),
     }))
   },
-  dispatchPackingList: async (id, dispatchedBy) => {
+  dispatchPackingList: async (id, _dispatchedBy) => {
     const pl = get().packingLists.find(p => p.id === id)
     if (!pl) return
     throwIfError(await supabase.rpc('dispatch_packing_list_with_status', {
@@ -1211,6 +1438,7 @@ export const useAppStore = create<AppState>()((set, get) => ({
     if (data.grnPrefix !== undefined) patch.grn_prefix = data.grnPrefix
     if (data.customerPrefix !== undefined) patch.customer_prefix = data.customerPrefix
     if (data.documentNumberTimezone !== undefined) patch.document_number_timezone = data.documentNumberTimezone
+    if (data.documentShareExpiryHours !== undefined) patch.document_share_expiry_hours = Math.min(720, Math.max(1, Math.round(data.documentShareExpiryHours)))
     if (data.paymentMethods !== undefined) patch.payment_methods = data.paymentMethods
     if (data.branches !== undefined) patch.branches = data.branches
     if (data.notifyCustomerOnStatusChange !== undefined) patch.notify_customer_on_status_change = data.notifyCustomerOnStatusChange
@@ -1221,6 +1449,7 @@ export const useAppStore = create<AppState>()((set, get) => ({
     if (data.termsAndConditions !== undefined) patch.terms_and_conditions = data.termsAndConditions
     throwIfError(await supabase.from('company_settings').update(patch).eq('id', 'default').select().single())
     set(s => ({ settings: { ...s.settings, ...data } }))
+    if (data.documentNumberTimezone !== undefined) setBusinessTimeZone(data.documentNumberTimezone)
   },
 }))
 

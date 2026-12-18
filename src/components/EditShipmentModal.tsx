@@ -8,12 +8,21 @@ import { findApplicableExchangeRate } from '../lib/exchangeRateService'
 import { correctionFromShipment, correctionRates, correctionTotals, currencyChangeBlocker, type ShipmentCorrection } from '../lib/shipmentCorrection'
 import { generateInvoicePDF } from '../lib/pdf'
 import { formatAmount, type Currency, type Shipment } from '../types'
+import { businessToday } from '../lib/businessDate'
 
 interface Props { shipment: Shipment; onClose: () => void }
 
 export default function EditShipmentModal({ shipment, onClose }: Props) {
-  const { correctShipmentInvoice, settings, customers, getPaymentsForShipment, getExtraChargesForShipment, expenses } = useAppStore()
+  const { correctShipmentInvoice, changeShipmentDate, settings, customers, getPaymentsForShipment, getExtraChargesForShipment, expenses } = useAppStore()
   const [form, setForm] = useState<ShipmentCorrection>(() => correctionFromShipment(shipment))
+  const initialForm = useRef(JSON.stringify(correctionFromShipment(shipment)))
+  // The shipment date is saved on its own (change_shipment_date), so changing
+  // only the date does not issue a revised invoice.
+  const originalDate = (shipment.createdAt || '').slice(0, 10)
+  const [shipmentDate, setShipmentDate] = useState(originalDate)
+  const savedDate = useRef(originalDate)
+  const dateRequestId = useRef(crypto.randomUUID())
+  const today = businessToday()
   const [reason, setReason] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -64,33 +73,51 @@ export default function EditShipmentModal({ shipment, onClose }: Props) {
   async function save(print: boolean) {
     if (submitGuard.current) return
     if (!reason.trim()) { setError('Enter a reason for this correction.'); return }
-    if (!form.customerName.trim() || !form.origin.trim() || !form.destination.trim() || !form.destinationCity.trim() || !form.description.trim()) {
-      setError('Customer name, route, destination city and cargo description are required.'); return
+    const dateChanged = shipmentDate !== savedDate.current
+    const invoiceChanged = JSON.stringify(form) !== initialForm.current
+    const correctInvoice = invoiceChanged || !dateChanged
+    if (dateChanged && (!/^\d{4}-\d{2}-\d{2}$/.test(shipmentDate) || shipmentDate > today)) {
+      setError('Choose a shipment date that is not in the future.'); return
     }
-    if (form.items.some(item => !item.id || !item.description.trim())) { setError('Every cargo item needs a description.'); return }
-    if (!preview) { setError(previewError); return }
-    if (form.currency !== originalCurrency && blocker) { setError(blocker); return }
-    if (form.currency === originalCurrency && preview.net + billable + 0.01 < paid) { setError('The corrected Total Due cannot be less than payments already posted.'); return }
+    if (correctInvoice) {
+      if (!form.customerName.trim() || !form.origin.trim() || !form.destination.trim() || !form.destinationCity.trim() || !form.description.trim()) {
+        setError('Customer name, route, destination city and cargo description are required.'); return
+      }
+      if (form.items.some(item => !item.id || !item.description.trim())) { setError('Every cargo item needs a description.'); return }
+      if (!preview) { setError(previewError); return }
+      if (form.currency !== originalCurrency && blocker) { setError(blocker); return }
+      if (form.currency === originalCurrency && preview.net + billable + 0.01 < paid) { setError('The corrected Total Due cannot be less than payments already posted.'); return }
+    }
     submitGuard.current = true
     setBusy(true)
     setError('')
-    let corrected: Shipment
+    let saved: Shipment = shipment
     try {
-      corrected = await correctShipmentInvoice(shipment.id, form, reason, expectedRevision.current, requestId.current)
+      if (dateChanged) {
+        saved = await changeShipmentDate(shipment.id, shipmentDate, reason, dateRequestId.current)
+        // A retry after a failed invoice correction must not change the date again.
+        savedDate.current = shipmentDate
+        dateRequestId.current = crypto.randomUUID()
+      }
+      if (correctInvoice) saved = await correctShipmentInvoice(shipment.id, form, reason, expectedRevision.current, requestId.current)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'The correction could not be saved.')
       setBusy(false)
       submitGuard.current = false
       return
     }
-    toast.success(`Shipment saved. Invoice revision ${corrected.invoiceRevision}.`)
-    void useAccountingStore.getState().loadAccounting().catch(() => {
-      toast.error('Shipment saved. Refresh Financial Reports to load the updated ledger.')
-    })
+    if (correctInvoice) {
+      toast.success(`Shipment saved. Invoice revision ${saved.invoiceRevision}.`)
+      void useAccountingStore.getState().loadAccounting().catch(() => {
+        toast.error('Shipment saved. Refresh Financial Reports to load the updated ledger.')
+      })
+    } else {
+      toast.success(`Shipment date changed to ${shipmentDate}.`)
+    }
     onClose()
     if (print) {
       try {
-        await generateInvoicePDF(corrected, customers.find(customer => customer.id === corrected.customerId), getPaymentsForShipment(corrected.id), settings, getExtraChargesForShipment(corrected.id), 'download')
+        await generateInvoicePDF(saved, customers.find(customer => customer.id === saved.customerId), getPaymentsForShipment(saved.id), settings, getExtraChargesForShipment(saved.id), 'download')
       } catch {
         toast.error('The shipment was saved, but the invoice could not be generated. Use Print Invoice to try again.')
       }
@@ -99,7 +126,7 @@ export default function EditShipmentModal({ shipment, onClose }: Props) {
     submitGuard.current = false
   }
 
-  const input = (label: string, key: keyof Omit<ShipmentCorrection, 'items' | 'currency'>, type = 'text') => (
+  const input = (label: string, key: keyof Omit<ShipmentCorrection, 'items' | 'currency' | 'weightKg'>, type = 'text') => (
     <label className="block text-xs font-medium text-slate-600">{label}
       <input disabled={paid > 0 && (key === 'exchangeRate' || key === 'exchangeRateDate')} className="form-input mt-1" type={type} step={type === 'number' ? 'any' : undefined} min={type === 'number' ? '0' : undefined} value={form[key]} onChange={event => update(key, event.target.value)} />
     </label>
@@ -108,6 +135,10 @@ export default function EditShipmentModal({ shipment, onClose }: Props) {
   return <Modal open onClose={() => { if (!busy) onClose() }} title="Edit shipment & invoice" width="max-w-3xl">
     <fieldset disabled={busy} className="space-y-4">
       <p className="text-xs text-slate-500">{shipment.trackingNumber} · Invoice revision {expectedRevision.current}. Saving records the reason and issues a revised invoice.</p>
+      <label className="block max-w-xs text-xs font-medium text-slate-600">Shipment date
+        <input className="form-input mt-1" type="date" max={today} value={shipmentDate} data-testid="edit-shipment-date" onChange={event => { dateRequestId.current = crypto.randomUUID(); setShipmentDate(event.target.value); setError('') }} />
+        <span className="mt-1 block text-[11px] text-slate-400">The date on the invoice, statement and reports. Changing only the date does not issue a revised invoice.</span>
+      </label>
       <div className="grid gap-3 sm:grid-cols-2">
         {input('Customer name *', 'customerName')}{input('Customer phone', 'customerPhone')}
         {input('Customer email', 'customerEmail', 'email')}{input('Origin *', 'origin')}
@@ -123,6 +154,7 @@ export default function EditShipmentModal({ shipment, onClose }: Props) {
       ) : <label key={item.id} className="block text-xs font-medium text-slate-600">Item {index + 1} description<input className="form-input mt-1" value={item.description} onChange={event => update('items', form.items.map((candidate, i) => i === index ? { ...candidate, description: event.target.value } : candidate))} /></label>)}
       <div className="grid gap-3 sm:grid-cols-2">
         {input(shipment.shipmentType === 'Air Cargo' ? `Weight (kg)${hasPerItem ? ', items charged by kg' : ' *'}` : `Volume (CBM)${hasPerItem ? ', items charged by CBM' : ' *'}`, 'measurement', 'number')}
+        {form.weightKg !== undefined && <label className="block text-xs font-medium text-slate-600">Weight (kg)<input className="form-input mt-1" type="number" step="any" min="0" value={form.weightKg} onChange={event => update('weightKg', event.target.value)} /><span className="mt-1 block text-[11px] text-slate-400">Recorded on the label and packing list. Sea cargo is charged by CBM, so this does not change the invoice.</span></label>}
         {input(`Rate (USD / ${shipment.shipmentType === 'Air Cargo' ? 'kg' : 'CBM'}) *`, 'rateUsd', 'number')}
         <label className="block text-xs font-medium text-slate-600">{hasPerItem ? 'Weight/CBM charge (USD)' : 'Freight total (USD)'}<input className="form-input mt-1" type="number" min="0.01" step="0.01" value={preview?.weightUsd ?? ''} onChange={event => { if (Number(form.measurement) > 0) update('rateUsd', (Number(event.target.value) / Number(form.measurement)).toFixed(6)) }} /><span className="mt-1 block text-[11px] text-slate-400">Changing the total adjusts the rate per kg/CBM.</span></label>
         <label className="block text-xs font-medium text-slate-600">Invoice currency<select aria-label="Invoice currency" className="form-input mt-1" value={form.currency} onChange={event => void changeCurrency(event.target.value as Currency)}>{(['USD', 'TZS', 'AED'] as Currency[]).map(currency => <option key={currency} value={currency} disabled={currency !== originalCurrency && Boolean(blocker)}>{currency}</option>)}</select></label>
@@ -137,7 +169,7 @@ export default function EditShipmentModal({ shipment, onClose }: Props) {
       <div className="rounded-xl bg-slate-50 p-3 text-sm" aria-live="polite">
         {preview ? <>{hasPerItem && <div>Charged per piece: {formatAmount(preview.perItemUsd, 'USD')}</div>}<div>Freight: {formatAmount(preview.freight, form.currency)}</div><div>Invoice after discount: {formatAmount(preview.net, form.currency)}</div><div className="font-bold">Total Due: {formatAmount(preview.net + billable, form.currency)}</div></> : <p className="text-amber-800">{previewError}</p>}
       </div>
-      <label className="block text-xs font-semibold text-slate-700">Reason for correction *<textarea className="form-input mt-1" rows={2} placeholder="e.g. Corrected weight, or customer requested a TZS invoice" value={reason} onChange={event => { requestId.current = crypto.randomUUID(); setReason(event.target.value) }} /></label>
+      <label className="block text-xs font-semibold text-slate-700">Reason for correction *<textarea className="form-input mt-1" rows={2} placeholder="e.g. Corrected weight, or cargo was received on an earlier date" value={reason} onChange={event => { requestId.current = crypto.randomUUID(); dateRequestId.current = crypto.randomUUID(); setReason(event.target.value) }} /></label>
       {error && <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700">{error}</p>}
       <div className="flex flex-wrap justify-end gap-2">
         <button type="button" onClick={onClose} className="min-h-11 rounded-lg border px-4 text-sm">Cancel</button>

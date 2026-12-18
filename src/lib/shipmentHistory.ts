@@ -1,4 +1,4 @@
-import type { StatusEvent } from '../types/index.ts'
+import type { StatusEvent, StatusEventType } from '../types/index.ts'
 import { shipmentStatusLabel } from '../types/index.ts'
 
 // Builds the "Change History" shown on a shipment: who changed what and when.
@@ -26,6 +26,7 @@ export interface CorrectionRow {
 }
 
 const SHIPMENT_FIELDS: [string, string][] = [
+  ['created_at', 'Shipment date'],
   ['customer_name_snapshot', 'Customer name'],
   ['customer_phone_snapshot', 'Customer phone'],
   ['customer_email_snapshot', 'Customer email'],
@@ -83,28 +84,39 @@ export function correctionChanges(before: Record<string, unknown> | null, after:
   return changes
 }
 
+// Hold and cancel events are kept in the same timeline as status changes.
+const FLAG_TITLES: Partial<Record<StatusEventType, string>> = {
+  HOLD_APPLIED: 'Put on hold',
+  HOLD_RELEASED: 'Hold released',
+  CANCELLED: 'Shipment cancelled',
+  RESTORED: 'Shipment restored',
+}
+
 export function buildShipmentHistory(statusHistory: readonly StatusEvent[], corrections: readonly CorrectionRow[]): HistoryEntry[] {
   const entries: HistoryEntry[] = []
   for (const event of statusHistory) {
+    const flag = event.eventType && event.eventType !== 'STATUS' ? FLAG_TITLES[event.eventType] : undefined
     entries.push({
       kind: 'status',
       at: event.timestamp,
       by: event.staff || 'Unknown',
-      title: event.previousStatus
+      title: flag ?? (event.previousStatus
         ? `Status: ${shipmentStatusLabel(event.previousStatus)} → ${shipmentStatusLabel(event.status)}`
-        : `Status: ${shipmentStatusLabel(event.status)}`,
-      reason: event.isCorrection ? event.correctionReason : undefined,
+        : `Status: ${shipmentStatusLabel(event.status)}`),
+      reason: flag ? (event.internalNote || event.note) : event.isCorrection ? event.correctionReason : undefined,
       changes: [],
     })
   }
   for (const row of corrections) {
+    const changes = correctionChanges(row.before_snapshot, row.result?.shipment)
+    const dateOnly = changes.length > 0 && changes.every(change => change.field === 'Shipment date')
     entries.push({
       kind: 'edit',
       at: row.created_at,
       by: row.actor_name || 'Unknown',
-      title: `Shipment edited (invoice revision ${row.revision})`,
+      title: dateOnly ? 'Shipment date changed' : `Shipment edited (invoice revision ${row.revision})`,
       reason: row.reason,
-      changes: correctionChanges(row.before_snapshot, row.result?.shipment),
+      changes,
     })
   }
   return entries.sort((a, b) => new Date(b.at).getTime() - new Date(a.at).getTime())
