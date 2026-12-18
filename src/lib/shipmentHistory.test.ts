@@ -25,3 +25,15 @@ test('history shows who changed status and who edited, newest first', () => {
   assert.match(entries[0].title, /→/)
   assert.deepEqual(entries[1].changes, [{ field: 'Weight (KG)', before: '5', after: '6' }])
 })
+
+test('hold and cancel events read as their own entries', () => {
+  const [entry] = buildShipmentHistory([{ eventType: 'HOLD_APPLIED', status: 'ARRIVED', timestamp: '2026-12-04T08:00:00Z', staff: 'Asha', internalNote: 'Unpaid balance' }], [])
+  assert.equal(entry.title, 'Put on hold')
+  assert.equal(entry.reason, 'Unpaid balance')
+})
+
+test('a date-only change reads as "Shipment date changed"', () => {
+  const [entry] = buildShipmentHistory([], [{ revision: 1, reason: 'Received last week', actor_name: 'Asha', created_at: '2026-12-18T08:00:00Z', before_snapshot: { created_at: '2026-12-18' }, result: { shipment: { created_at: '2026-12-10' } } }])
+  assert.equal(entry.title, 'Shipment date changed')
+  assert.deepEqual(entry.changes, [{ field: 'Shipment date', before: '2026-12-18', after: '2026-12-10' }])
+})
