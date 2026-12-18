@@ -162,6 +162,20 @@ try {
   await db.exec('reset role')
   pass('ordinary staff can skip a status stage with a reason, and the history records who did it')
 
+  // Regression (2026-12-15): a shipment whose rate an Admin overrode could not
+  // have its status changed or be edited by ordinary staff.
+  await actor(admin)
+  const ovrItem = await fixture('TEST-OVR')
+  await correct('TEST-OVR', form({ rateUsd: '12', measurement: '20', items: [{ id: ovrItem.id, description: 'Override cargo' }] }), 1, undefined, 'Special price')
+  assert.equal((await sql("select rate_overridden from public.shipments where id='TEST-OVR'"))[0].rate_overridden, true)
+  await actor(staff)
+  await db.exec('set role authenticated')
+  await sql("select public.transition_shipment_status('TEST-OVR', 'DISPATCHED', 'Dubai', null, null, null, null, null, 'Sent with the morning truck')")
+  assert.equal(Number((await correct('TEST-OVR', form({ rateUsd: '13', measurement: '20', items: [{ id: ovrItem.id, description: 'Override cargo' }] }), 2)).shipment.applied_rate_usd), 13)
+  await expectError(() => sql("update public.shipments set applied_rate_usd = 20 where id='TEST-OVR'"), /override|Edit Shipment|immutable/)
+  await db.exec('reset role')
+  pass('staff can change status and edit a shipment with an overridden rate, but cannot change the rate directly')
+
   const balances = await sql("select e.id,sum(l.debit)-sum(l.credit) as difference from public.journal_entries e join public.journal_lines l on l.journal_entry_id=e.id group by e.id having sum(l.debit) <> sum(l.credit)")
   assert.equal(balances.length, 0)
   pass('all original, reversal, replacement and payment journals balance')
