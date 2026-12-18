@@ -47,6 +47,11 @@ let pageRef
 
 async function newPage(viewport) {
   const context = await browser.newContext({ viewport, deviceScaleFactor: 1 })
+  // The installed Windows app's web view refuses fetch() on blob: URLs ("Failed to fetch"); behave the same here.
+  await context.addInitScript(() => {
+    const realFetch = window.fetch.bind(window)
+    window.fetch = (input, init) => String(input instanceof Request ? input.url : input).startsWith('blob:') ? Promise.reject(new TypeError('Failed to fetch')) : realFetch(input, init)
+  })
   const page = await context.newPage()
   page.setDefaultTimeout(10000)
   page.on('console', msg => { if (msg.type() === 'error') consoleErrors.push(msg.text()) })
@@ -176,6 +181,47 @@ try {
     await page.locator('main').getByText('Invoice', { exact: true }).first().waitFor()
     await page.waitForTimeout(300)
     await shot(page, '05c-customer-documents')
+    // Several documents at once: view together, download as one PDF, send all on WhatsApp.
+    await page.getByRole('button', { name: /^Invoices/ }).click()
+    await page.getByRole('checkbox', { name: 'Select all shown documents' }).check()
+    await page.getByRole('button', { name: /^All/ }).click()
+    await page.getByRole('checkbox', { name: /^Select Receipt / }).first().check()
+    await page.getByRole('checkbox', { name: /^Select Statement / }).check()
+    const bar = page.getByTestId('bulk-document-bar')
+    const picked = Number((/(\d+) selected/.exec(await bar.innerText()) ?? [])[1])
+    if (!(picked >= 3)) throw new Error(`selected ${picked}`)
+    await shot(page, '05e-customer-documents-selected')
+    await bar.getByRole('button', { name: 'View together' }).click()
+    await page.locator('iframe, object, embed').first().waitFor({ timeout: 20000 })
+    await page.waitForTimeout(500)
+    await shot(page, '05f-customer-documents-viewed-together')
+    const [bundle] = await Promise.all([page.waitForEvent('download', { timeout: 20000 }), page.getByRole('button', { name: 'Download', exact: true }).first().click()])
+    if (!/^Documents-TSC-CUS-0001-\d+-\d{4}-\d{2}-\d{2}\.pdf$/.test(bundle.suggestedFilename())) throw new Error(`bundle file ${bundle.suggestedFilename()}`)
+    const { PDFDocument } = await import('pdf-lib')
+    const pages = (await PDFDocument.load(fs.readFileSync(await bundle.path()))).getPageCount()
+    if (pages < picked) throw new Error(`merged PDF has ${pages} pages for ${picked} documents`)
+    await page.getByRole('button', { name: 'Close' }).click()
+    const [single] = await Promise.all([page.waitForEvent('download', { timeout: 20000 }), bar.getByRole('button', { name: 'Download (1 PDF)' }).click()])
+    if (!single.suggestedFilename().startsWith('Documents-TSC-CUS-0001-')) throw new Error(`download ${single.suggestedFilename()}`)
+    const before = Number((await backend.q('select count(*)::int as n from public.document_shares'))[0].n)
+    await bar.getByRole('button', { name: /WhatsApp \/ Email/ }).click()
+    const sendDialog = page.getByRole('dialog', { name: /^Send \d+ documents?$/ })
+    await sendDialog.getByPlaceholder('+255 7xx xxx xxx').fill('0700 000 001')
+    await shot(page, '05g-customer-documents-send-whatsapp')
+    await page.context().route('https://wa.me/**', route => route.fulfill({ status: 200, contentType: 'text/html', body: '<p>WhatsApp</p>' }))
+    const [waPopup] = await Promise.all([page.context().waitForEvent('page'), sendDialog.getByRole('button', { name: 'Open WhatsApp' }).click()])
+    await waPopup.waitForURL(/wa\.me/, { timeout: 30000 })
+    const waUrl = new URL(waPopup.url())
+    const waText = waUrl.searchParams.get('text') ?? ''
+    const links = waText.match(/\?document=[0-9a-f]{64}/g) ?? []
+    if (waUrl.pathname !== '/255700000001' || links.length !== picked || !/Ankara \(Invoice\)/.test(waText) || !/Taarifa ya akaunti/.test(waText)) throw new Error(`whatsapp ${waUrl.pathname}: ${waText}`)
+    await waPopup.close()
+    const after = Number((await backend.q('select count(*)::int as n from public.document_shares'))[0].n)
+    if (after - before !== picked) throw new Error(`${after - before} shares recorded for ${picked} documents`)
+    await sendDialog.getByTestId('bulk-share-result').waitFor()
+    await shot(page, '05h-customer-documents-sent')
+    await page.keyboard.press('Escape')
+    await bar.getByRole('button', { name: 'Clear' }).click()
     await page.getByRole('button', { name: /^Payments/ }).last().click()
     await page.locator('main').getByText(/TSC-RCP-\d{8}-0001/).first().waitFor()
     await page.waitForTimeout(300)
@@ -296,6 +342,47 @@ try {
       throw new Error(`wrong items: ${JSON.stringify(items)}`)
   })
 
+  await step('cargo received earlier is entered with its date, and the date can be changed later', async () => {
+    const dayBefore = days => new Date(Date.now() + 4 * 3600_000 - days * 86400_000).toISOString().slice(0, 10)
+    const received = dayBefore(10)
+    const corrected = dayBefore(12)
+    await nav('Dashboard')
+    await page.getByRole('button', { name: /Add Shipment/ }).click()
+    const main = page.locator('main')
+    const next = () => main.getByRole('button', { name: 'Continue', exact: true }).click()
+    await page.getByLabel('Customer Name *').fill('Old Cargo Customer')
+    await next()
+    await next()
+    await page.getByLabel('Description *').first().fill('Carton received earlier')
+    await next()
+    await page.getByLabel('Total Weight (KG) *').fill('5')
+    await next()
+    await next()
+    await next() // to review
+    await page.getByTestId('shipment-date').fill(received)
+    await main.getByText(received).first().waitFor()
+    await shot(page, '20a-backdated-shipment-review')
+    await next()
+    await main.getByRole('button', { name: 'Create Shipment & Invoice' }).click()
+    await page.getByText('Shipment Created Successfully').waitFor({ timeout: 15000 })
+    const [row] = await backend.q("select tracking_number, created_at from public.shipments where customer_name_snapshot = 'Old Cargo Customer'")
+    if (row.created_at !== received) throw new Error(`shipment date not saved: ${JSON.stringify(row)}`)
+    await nav('Shipments')
+    await page.locator('main').getByText(row.tracking_number, { exact: true }).first().click()
+    await page.getByRole('button', { name: 'Edit Shipment' }).click()
+    await page.getByTestId('edit-shipment-date').fill(corrected)
+    await page.getByLabel('Reason for correction *').fill('Cargo arrived two days earlier')
+    await shot(page, '20b-edit-shipment-date')
+    await page.getByRole('button', { name: 'Save changes' }).click()
+    const history = page.getByTestId('shipment-change-history')
+    await history.getByText('Shipment date changed').waitFor({ timeout: 15000 })
+    await history.getByText('Cargo arrived two days earlier').waitFor()
+    await history.scrollIntoViewIfNeeded()
+    await shot(page, '20c-shipment-date-history')
+    const [after] = await backend.q("select created_at, invoice_revision from public.shipments where customer_name_snapshot = 'Old Cargo Customer'")
+    if (after.created_at !== corrected || Number(after.invoice_revision) !== 1) throw new Error(`date not changed: ${JSON.stringify(after)}`)
+  })
+
   await step('storage shows which cargo is in Dubai and which is in Dar es Salaam', async () => {
     const [arrived] = await backend.q("select id from public.shipments where customer_name_snapshot = 'Phone Customer'")
     await backend.q("select set_config('app.status_transition_authorized', 'true', false)")
@@ -322,6 +409,12 @@ try {
     await dialog.locator('input').first().fill('Synthetic sea batch')
     await dialog.locator('input').first().press('Enter')
     await page.getByText(/TSC-PL-\d{8}-0001/).first().waitFor({ timeout: 8000 })
+  })
+
+  await step('packing list PDF downloads', async () => {
+    const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Print', exact: true }).first().click()])
+    await download.saveAs(path.join(outDir, 'packing-list.pdf'))
+    if (fs.statSync(path.join(outDir, 'packing-list.pdf')).size < 2000) throw new Error('packing list PDF is unexpectedly small')
   })
 
   await step('company settings save to the real schema (all tabs)', async () => {
@@ -542,6 +635,96 @@ try {
     await download.saveAs(path.join(outDir, 'customer-statement.pdf'))
     if (fs.statSync(path.join(outDir, 'customer-statement.pdf')).size < 2000) throw new Error('statement PDF is unexpectedly small')
     await page.getByRole('button', { name: 'Close' }).first().click()
+  })
+
+  await step('the customer profile pays the full balance of several invoices at once', async () => {
+    // A second unpaid invoice for Demo Customer One, so the balance spans two shipments.
+    await backend.q("select set_config('request.jwt.claim.sub', $1, false)", [ADMIN_ID])
+    const extra = await backend.q("select row_to_json(s) r from public.shipments s where customer_id='cus-demo-1' order by created_at limit 1")
+    const base = extra[0].r
+    await backend.q('select public.create_shipment($1::uuid,$2::jsonb,$3::jsonb)', [crypto.randomUUID(), JSON.stringify({
+      status: 'RECEIVED', shipmentType: 'Air Cargo', cargoCategory: 'General Cargo', serviceType: 'Air Cargo',
+      customerId: 'cus-demo-1', origin: 'Dubai, UAE', destination: 'Tanzania', destinationCity: 'Dar es Salaam',
+      description: 'Second synthetic cargo', weightKg: 8, volumeCbm: 0, pcs: 1, shippingRate: 'USD 10 / KG',
+      baseRate: 80, otherCharges: 0, discount: 0, totalAmount: 80, currency: 'USD',
+      customerNameSnapshot: 'Demo Customer One', customerPhoneSnapshot: base.customer_phone_snapshot ?? '', customerEmailSnapshot: '',
+      pricingUnit: 'KG', standardRateUsd: 10, appliedRateUsd: 10, rateOverridden: false,
+      baseCurrency: 'USD', baseAmountUsd: 80, selectedExchangeRate: 1, invoiceCurrency: 'USD', invoiceAmount: 80,
+      notes: '', createdBy: 'e2e@example.test',
+    }), JSON.stringify([{ itemNumber: 1, description: 'Carton', quantity: 1, unit: 'BOX', sortOrder: 0 }])])
+    const owed = async () => Number((await backend.q(`select coalesce(sum(greatest(coalesce(s.invoice_amount, s.total_amount) - s.amount_paid, 0)), 0) n
+      from public.shipments s where s.customer_id='cus-demo-1' and s.voided_at is null`))[0].n)
+    const owedBefore = await owed()
+    await page.reload()
+    await nav('Customers')
+    await page.locator('main table').getByTitle('Open customer profile').filter({ hasText: 'Demo Customer One' }).first().click()
+    await page.getByTestId('pay-customer-balance').click()
+    const dialog = page.getByRole('dialog', { name: 'Pay customer balance' })
+    const invoices = dialog.getByTestId('customer-payment-invoices').locator('li')
+    if (await invoices.count() < 2) throw new Error(`only ${await invoices.count()} unpaid invoices listed`)
+    await page.waitForTimeout(300)
+    await shot(page, '19a-pay-customer-balance')
+    await dialog.getByRole('button', { name: /^Record / }).click()
+    const result = page.getByTestId('customer-payment-result')
+    await result.waitFor({ timeout: 15000 })
+    const receipts = (await result.innerText()).match(/TSC-RCP-\d{8}-\d{4}/g) ?? []
+    if (receipts.length < 2) throw new Error(`receipts shown: ${receipts.join(', ')}`)
+    await shot(page, '19b-customer-balance-paid')
+    if (owedBefore <= 0 || await owed() !== 0) throw new Error(`owed before ${owedBefore}, after ${await owed()}`)
+    await result.getByRole('button', { name: 'View receipts' }).click()
+    await page.getByText(/Receipts · /).first().waitFor({ timeout: 20000 })
+    await page.getByRole('button', { name: 'Close' }).first().click()
+    await page.getByText('Nothing owed').first().waitFor()
+  })
+
+  await step('the customer profile combines several unpaid invoices into one invoice and pays it', async () => {
+    await backend.q("select set_config('request.jwt.claim.sub', $1, false)", [ADMIN_ID])
+    const [{ r: base }] = await backend.q("select row_to_json(s) r from public.shipments s where customer_id='cus-demo-1' order by created_at limit 1")
+    for (const [amount, description] of [[120, 'Third synthetic cargo'], [75, 'Fourth synthetic cargo']]) {
+      await backend.q('select public.create_shipment($1::uuid,$2::jsonb,$3::jsonb)', [crypto.randomUUID(), JSON.stringify({
+        status: 'RECEIVED', shipmentType: 'Air Cargo', cargoCategory: 'General Cargo', serviceType: 'Air Cargo',
+        customerId: 'cus-demo-1', origin: 'Dubai, UAE', destination: 'Tanzania', destinationCity: 'Dar es Salaam',
+        description, weightKg: amount / 10, volumeCbm: 0, pcs: 1, shippingRate: 'USD 10 / KG',
+        baseRate: amount, otherCharges: 0, discount: 0, totalAmount: amount, currency: 'USD',
+        customerNameSnapshot: 'Demo Customer One', customerPhoneSnapshot: base.customer_phone_snapshot ?? '', customerEmailSnapshot: '',
+        pricingUnit: 'KG', standardRateUsd: 10, appliedRateUsd: 10, rateOverridden: false,
+        baseCurrency: 'USD', baseAmountUsd: amount, selectedExchangeRate: 1, invoiceCurrency: 'USD', invoiceAmount: amount,
+        notes: '', createdBy: 'e2e@example.test',
+      }), JSON.stringify([{ itemNumber: 1, description: 'Carton', quantity: 1, unit: 'BOX', sortOrder: 0 }])])
+    }
+    await page.reload()
+    await nav('Customers')
+    await page.locator('main table').getByTitle('Open customer profile').filter({ hasText: 'Demo Customer One' }).first().click()
+    await page.getByTestId('combine-invoices').click()
+    const dialog = page.getByRole('dialog', { name: 'Combine invoices' })
+    const listed = dialog.getByTestId('combined-invoice-shipments').locator('li')
+    if (await listed.count() !== 2) throw new Error(`${await listed.count()} unpaid invoices listed`)
+    await dialog.getByLabel('Note on the invoice').fill('Please pay by bank transfer')
+    await page.waitForTimeout(300)
+    await shot(page, '20a-combine-invoices')
+    await dialog.getByRole('button', { name: /^Create invoice for/ }).click()
+    await page.getByText(/Combined Invoice — TSC-INV-C-\d{8}-0001/).first().waitFor({ timeout: 20000 })
+    await page.waitForTimeout(2500)
+    await shot(page, '20b-combined-invoice-pdf')
+    const [download] = await Promise.all([page.waitForEvent('download', { timeout: 15000 }), page.getByRole('button', { name: 'Download', exact: true }).click()])
+    await download.saveAs(path.join(outDir, 'combined-invoice.pdf'))
+    if (fs.statSync(path.join(outDir, 'combined-invoice.pdf')).size < 2000) throw new Error('combined invoice PDF is unexpectedly small')
+    await page.getByRole('button', { name: 'Close' }).first().click()
+    const [saved] = await backend.q("select invoice_number, total_due, cardinality(shipment_ids) n from public.combined_invoices where customer_id='cus-demo-1'")
+    if (!saved || Number(saved.total_due) !== 195 || saved.n !== 2) throw new Error(`saved: ${JSON.stringify(saved)}`)
+    const list = page.getByTestId('combined-invoices')
+    await list.getByText(saved.invoice_number).waitFor()
+    await shot(page, '20c-combined-invoices-tab')
+    await list.getByRole('button', { name: 'Pay', exact: true }).click()
+    const pay = page.getByRole('dialog', { name: `Pay ${saved.invoice_number}` })
+    await pay.getByRole('button', { name: /^Record / }).click()
+    const result = page.getByTestId('customer-payment-result')
+    await result.waitFor({ timeout: 15000 })
+    if (((await result.innerText()).match(/TSC-RCP-\d{8}-\d{4}/g) ?? []).length !== 2) throw new Error('expected two receipts')
+    await shot(page, '20d-combined-invoice-paid')
+    await result.getByRole('button', { name: 'Done' }).click()
+    await list.getByText('Fully paid').waitFor()
+    await page.getByText('Nothing owed').first().waitFor()
   })
 
   await step('activity log lists who did what', async () => {

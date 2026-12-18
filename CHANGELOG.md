@@ -2,6 +2,80 @@
 
 ## Unreleased
 
+### Combined invoice shows the cargo, kg and rate of each shipment
+- Each shipment on a combined invoice now lists its cargo description, mode
+  and route, every cargo item with its quantity (and price per piece where
+  charged per piece), and its kg, CBM, pieces and billed rate, as the single
+  invoice does. The TOTAL row adds up kg, CBM and pieces.
+
+### Earlier shipment dates and editable shipment dates
+- Create Shipment (Review step) has a Shipment Date field. It defaults to
+  today; staff can choose an earlier date for cargo received before today
+  (never a future date). The date is used on the invoice, statement, aging and
+  lists. Shipment and invoice numbers are still allocated by the database with
+  today's date, and the timeline notes the day it was entered.
+- Edit Shipment has a Shipment date field. Changing only the date does not
+  issue a revised invoice; the change, who made it and the reason appear in
+  Change History ("Shipment date changed") and the Activity Log.
+- Migration 20261218100000 adds valid_shipment_date() and
+  change_shipment_date(), and lets create_shipment take shipmentDate.
+
+### Combine a customer's unpaid invoices into one invoice
+- Customer Profile has a **Combine invoices** button. It lists the customer's
+  unpaid shipment invoices in one currency (all ticked; untick any to leave
+  out), takes an invoice date, optional due date and note, and issues one
+  invoice for the whole debt, numbered by the database as
+  `<invoice prefix>-C-YYYYMMDD-0001` (e.g. TSC-INV-C-20261218-0001).
+- The PDF lists each shipment and its invoice number with invoiced, paid and
+  balance, the total amount due and the payment information. It can be
+  viewed, downloaded and sent by WhatsApp or email like any other document.
+- A new **Combined Invoices** tab shows each one with what is still owed
+  today, and lets staff **Pay** it (the money is spread over its shipments,
+  oldest first, one receipt each) or **Cancel** it with a reason.
+- Shipment invoices stay the accounting records: combining adds no journal
+  entries. A newer combined invoice covering the same shipments marks the
+  older one REPLACED.
+- Migration 20261218090000 (table combined_invoices, RPCs
+  create_combined_invoice, record_combined_invoice_payment,
+  cancel_combined_invoice); `pnpm test:db:combined-invoices`.
+
+### Documents restyled to match the Horse Cargo layout
+- Invoice, payment receipt, goods received note, packing list, customer
+  statement and the 152 x 101 mm shipping label now share one layout taken
+  from the Horse Cargo app's documents: logo and company details on the left,
+  title and document number on the right, a brand-colour rule, the customer
+  and shipment facts beside a "Scan to verify document" QR box, brand-colour
+  section headings, light-grey table headers with bold TOTAL / BALANCE DUE
+  rows, a PAID / PARTIAL / UNPAID stamp, a boxed Payment Information panel
+  (only from Company Settings), signature lines and "Company / Page x of y"
+  on every page. TWIGA colours and verified settings are kept; no Horse
+  Cargo details are copied. The roll (thermal) label is unchanged.
+- The shipment receipt is now titled "Goods Received Note", as it is named
+  when shared. Browser checks now also download the packing list PDF.
+
+### Brought over from the TWIGA app (2026-12-14 changes)
+- **Every staff member can update status and edit shipments.** Skipping or
+  going back a stage, and every edit, still needs a reason. An Admin can take
+  Edit Shipment away from one person by removing "Edit shipments" from their
+  custom permissions. Migration `20261216180000_all_staff_edit_shipments.sql`
+  lifts the role checks in `transition_shipment_status` and
+  `correct_shipment_invoice`, lets staff read `shipment_invoice_corrections`,
+  and lets the edit RPC (only) replace the invoice journal for staff.
+- **Change History** panel on Shipment Detail: who changed the status, put it
+  on hold, cancelled or edited the shipment, when, the reason, and each
+  field's old and new value.
+- **Login History** under Staff Management (Admins only): login time, logout
+  time, duration and device for every staff member. Migration
+  `20261216181000_staff_login_logout_history.sql` adds `staff_login_events`
+  and `record_staff_session_event()`. Closing the app without pressing Log out
+  records no logout time.
+- **Customer Reviews** screen. Migration `20261216182000_customer_reviews.sql`
+  adds `customer_reviews`, `submit_customer_review` (website, always pending,
+  spam limits), `get_public_reviews` (approved only, safe fields) and
+  `moderate_customer_review` (Admin/Manager). The website form that calls
+  `submit_customer_review` is a separate change on the website.
+- Tests: `pnpm test:db:login-history`, `pnpm test:db:reviews`, new unit tests
+  and three new e2e checks.
 ### Login and logout history
 - Every sign-in and Log out is recorded (staff member, time, device) in the new
   `staff_login_events` table through `record_staff_session_event()`; the staff
