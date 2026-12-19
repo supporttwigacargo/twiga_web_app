@@ -11,6 +11,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { LinkButton } from "@/components/ui/button";
 import { useT } from "./locale-provider";
 import { LanguageSwitcher } from "./language-switcher";
+import { PromoTicker } from "./promo-ticker";
 
 export function Header() {
   const pathname = usePathname();
@@ -33,9 +34,9 @@ export function Header() {
         scrolled ? "border-brand-taupe shadow-[0_10px_30px_-18px_rgba(34,58,114,0.45)]" : "border-brand-taupe/60",
       )}
     >
-      <div className="container-px hidden h-10 items-center justify-between bg-brand-primary text-xs font-semibold text-white md:flex">
-        <span>{labels.topbar}</span>
-        <a className="inline-flex items-center gap-2 transition-colors hover:text-[#FFB3B6]" href="tel:+971552758844">
+      <div className="container-px flex h-10 items-center gap-4 bg-brand-primary text-xs font-semibold text-white">
+        <PromoTicker />
+        <a className="hidden shrink-0 items-center gap-2 border-l border-white/20 pl-4 transition-colors hover:text-[#FFB3B6] md:inline-flex" href="tel:+971552758844">
           <Phone size={14} /> +971 55 275 8844
         </a>
       </div>
